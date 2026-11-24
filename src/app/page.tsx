@@ -6,7 +6,7 @@ import type { SocialPlatform, PostStatus } from "@/lib/services/post";
 import { PLATFORM_RULES } from "@/lib/validation/platform-rules";
 
 type Message = { role: "user" | "assistant"; content: string; time: string };
-type Section = "Overview" | "AI Assistant" | "Content Studio" | "Publishing Calendar" | "Social Accounts" | "Media Library" | "Settings";
+type Section = "Overview" | "AI Assistant" | "Content Studio" | "Publishing Calendar" | "Publishing Queue" | "Social Accounts" | "Media Library" | "Settings";
 type CalendarView = "MONTH" | "WEEK" | "DAY";
 
 interface HealthData {
@@ -26,6 +26,41 @@ interface HealthData {
   uptimeSeconds: number;
   timestamp: string;
   version: string;
+}
+
+interface WorkerStatusData {
+  ok: boolean;
+  overallStatus: "HEALTHY" | "STALE" | "STOPPED";
+  activeWorkersCount: number;
+  staleWorkersCount: number;
+  workers: Array<{
+    worker_id: string;
+    hostname: string;
+    pid: number;
+    status: string;
+    active_jobs_count: number;
+    last_heartbeat_at: string;
+  }>;
+}
+
+interface PublishingJobItem {
+  id: string;
+  post_id: string;
+  post_variant_id: string;
+  platform: SocialPlatform;
+  account_id: string | null;
+  status: string;
+  idempotency_key: string;
+  run_at: string;
+  attempts_count: number;
+  max_attempts: number;
+  lease_owner: string | null;
+  lease_token: number;
+  next_retry_at: string | null;
+  last_error_code: string | null;
+  last_error_message: string | null;
+  external_post_id: string | null;
+  created_at: string;
 }
 
 interface PostItem {
@@ -69,6 +104,7 @@ const nav: { section: Section; icon: string; group: string }[] = [
   { section: "AI Assistant", icon: "✳", group: "Workspace" },
   { section: "Content Studio", icon: "▤", group: "Publishing" },
   { section: "Publishing Calendar", icon: "▦", group: "Publishing" },
+  { section: "Publishing Queue", icon: "◷", group: "Publishing" },
   { section: "Social Accounts", icon: "◎", group: "Publishing" },
   { section: "Media Library", icon: "▧", group: "Assets" },
   { section: "Settings", icon: "⚙", group: "System" },
@@ -161,12 +197,68 @@ export default function Home() {
   const [calendarView, setCalendarView] = useState<CalendarView>("MONTH");
   const [calendarPlatformFilter, setCalendarPlatformFilter] = useState<string>("ALL");
 
+  // Publishing Queue & Worker State
+  const [jobs, setJobs] = useState<PublishingJobItem[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobStatusFilter, setJobStatusFilter] = useState<string>("ALL");
+  const [jobPlatformFilter, setJobPlatformFilter] = useState<string>("ALL");
+  const [jobStats, setJobStats] = useState<Record<string, number>>({});
+  const [queueNotice, setQueueNotice] = useState<string>("");
+  const [workerHealth, setWorkerHealth] = useState<WorkerStatusData | null>(null);
+
+  // Selected Job for Attempts Modal
+  const [selectedJobForAttempts, setSelectedJobForAttempts] = useState<PublishingJobItem | null>(null);
+  const [jobAttempts, setJobAttempts] = useState<any[]>([]);
+  const [attemptsLoading, setAttemptsLoading] = useState(false);
+
+  // Selected Job for Reconcile Modal
+  const [selectedJobForReconcile, setSelectedJobForReconcile] = useState<PublishingJobItem | null>(null);
+  const [reconcileAction, setReconcileAction] = useState<"CONFIRM_SUCCEEDED" | "FORCE_RETRY">("CONFIRM_SUCCEEDED");
+  const [reconcileExtId, setReconcileExtId] = useState("");
+
   // AI Chat State
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  // Refresh Worker Status
+  const refreshWorkerStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/worker/status", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setWorkerHealth(data);
+      }
+    } catch {
+      // Degraded worker status
+    }
+  }, []);
+
+  // Refresh Jobs List
+  const refreshJobs = useCallback(async () => {
+    setJobsLoading(true);
+    try {
+      let url = "/api/jobs";
+      const params = new URLSearchParams();
+      if (jobStatusFilter !== "ALL") params.set("status", jobStatusFilter);
+      if (jobPlatformFilter !== "ALL") params.set("platform", jobPlatformFilter);
+      const qs = params.toString();
+      if (qs) url += "?" + qs;
+
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setJobs(data.jobs || []);
+        if (data.stats) setJobStats(data.stats);
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setJobsLoading(false);
+    }
+  }, [jobStatusFilter, jobPlatformFilter]);
 
   // Refresh Health & Database Metrics
   const refreshHealth = useCallback(async () => {
@@ -244,7 +336,14 @@ export default function Home() {
     void refreshHermes();
     void refreshPosts();
     void refreshMedia();
-  }, [refreshHealth, refreshHermes, refreshPosts, refreshMedia]);
+    void refreshJobs();
+    void refreshWorkerStatus();
+
+    const interval = setInterval(() => {
+      void refreshWorkerStatus();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [refreshHealth, refreshHermes, refreshPosts, refreshMedia, refreshJobs, refreshWorkerStatus]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -561,6 +660,76 @@ export default function Home() {
     }
   }
 
+  // Handle Retry Job
+  async function handleRetryJob(id: string) {
+    try {
+      const res = await fetch(`/api/jobs/${id}/retry`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to retry job");
+      setQueueNotice(`✓ Job "${id.slice(0, 8)}" re-enqueued for publishing.`);
+      void refreshJobs();
+      void refreshHealth();
+    } catch (err) {
+      setQueueNotice(err instanceof Error ? `Error: ${err.message}` : "Failed to retry job.");
+    }
+  }
+
+  // Handle Cancel Job
+  async function handleCancelJob(id: string) {
+    if (!confirm("Are you sure you want to cancel this scheduled publishing job?")) return;
+    try {
+      const res = await fetch(`/api/jobs/${id}/cancel`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to cancel job");
+      setQueueNotice(`✓ Job "${id.slice(0, 8)}" cancelled.`);
+      void refreshJobs();
+      void refreshHealth();
+    } catch (err) {
+      setQueueNotice(err instanceof Error ? `Error: ${err.message}` : "Failed to cancel job.");
+    }
+  }
+
+  // Handle View Attempts
+  async function handleViewAttempts(job: PublishingJobItem) {
+    setSelectedJobForAttempts(job);
+    setAttemptsLoading(true);
+    try {
+      const res = await fetch(`/api/jobs/${job.id}/attempts`, { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setJobAttempts(data.attempts || []);
+      }
+    } catch {
+      setJobAttempts([]);
+    } finally {
+      setAttemptsLoading(false);
+    }
+  }
+
+  // Handle Confirm Reconcile
+  async function handleConfirmReconcile() {
+    if (!selectedJobForReconcile) return;
+    try {
+      const res = await fetch(`/api/jobs/${selectedJobForReconcile.id}/reconcile`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: reconcileAction,
+          externalPostId: reconcileExtId.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to reconcile job");
+      setSelectedJobForReconcile(null);
+      setReconcileExtId("");
+      setQueueNotice(`✓ Job "${selectedJobForReconcile.id.slice(0, 8)}" reconciled successfully.`);
+      void refreshJobs();
+      void refreshHealth();
+    } catch (err) {
+      setQueueNotice(err instanceof Error ? `Error: ${err.message}` : "Failed to reconcile job.");
+    }
+  }
+
   // Handle Platform Toggle
   function togglePlatform(platform: SocialPlatform) {
     if (selectedPlatforms.includes(platform)) {
@@ -695,6 +864,13 @@ export default function Home() {
               <span>SQLite · Node 24 Native</span>
             </div>
           </div>
+          <div className="connection-mini" style={{ marginTop: "8px" }}>
+            <span className={`status-dot ${workerHealth?.overallStatus === "HEALTHY" ? "online" : workerHealth?.overallStatus === "STALE" ? "stale" : "offline"}`} />
+            <div>
+              <strong>{workerHealth?.overallStatus === "HEALTHY" ? `Worker Running (${workerHealth.activeWorkersCount})` : workerHealth?.overallStatus === "STALE" ? "Worker Stale" : "Worker Stopped"}</strong>
+              <span>Publishing Engine</span>
+            </div>
+          </div>
           <div className="sidebar-foot">STAGE 3 · COMMERCIAL SAAS BUILD</div>
         </div>
       </aside>
@@ -709,10 +885,20 @@ export default function Home() {
             <div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div>
           </div>
           <div className="topbar-right">
+            <div className={`worker-pill ${workerHealth?.overallStatus || "STOPPED"}`} title="Background Publishing Worker Status">
+              <span className="worker-dot" />
+              <span>
+                {workerHealth?.overallStatus === "HEALTHY"
+                  ? `Worker Active (PID: ${workerHealth.workers[0]?.pid || "OK"})`
+                  : workerHealth?.overallStatus === "STALE"
+                  ? "Worker Heartbeat Stale"
+                  : "Worker Offline (Run: npm run worker)"}
+              </span>
+            </div>
             <div className="local-pill">
               <span className="lock-icon">⌑</span> 127.0.0.1:3000
             </div>
-            <button className="icon-button" onClick={() => { void refreshHealth(); void refreshPosts(); void refreshMedia(); }} title="Refresh database state">↻</button>
+            <button className="icon-button" onClick={() => { void refreshHealth(); void refreshPosts(); void refreshMedia(); void refreshJobs(); void refreshWorkerStatus(); }} title="Refresh database state">↻</button>
             <div className="profile-avatar">A</div>
           </div>
         </header>
@@ -1462,6 +1648,222 @@ export default function Home() {
           </div>
         )}
 
+        {/* SECTION: PUBLISHING QUEUE */}
+        {active === "Publishing Queue" && (
+          <div className="content-wrap">
+            <div className="welcome-row">
+              <div>
+                <div className="eyebrow">STAGE 3 BACKGROUND PUBLISHING ENGINE</div>
+                <h1>Publishing Queue<span>.</span></h1>
+                <p>Monitor real-time worker leases, scheduled release jobs, retry attempts, and provider deliveries.</p>
+              </div>
+              <div style={{ display: "flex", gap: "10px" }}>
+                <button className="btn-secondary" onClick={() => { void refreshJobs(); void refreshWorkerStatus(); }}>
+                  ↻ Refresh Queue
+                </button>
+              </div>
+            </div>
+
+            {/* Notification Banner */}
+            {queueNotice && (
+              <div className="post-notice" style={{ marginBottom: "16px" }}>
+                {queueNotice}
+              </div>
+            )}
+
+            {/* Mock Provider Mode Banner */}
+            <div className="mock-provider-banner">
+              <span className="mock-badge">MOCK MODE ACTIVE</span>
+              <span>
+                Milestone 3 is running in isolated development mode. All scheduled jobs execute through deterministic <strong>MockPublishingProvider</strong> without calling external social APIs. Real platform adapters will follow in Milestone 4.
+              </span>
+            </div>
+
+            {/* Queue Telemetry Cards */}
+            <div className="overview-stats-grid" style={{ marginBottom: "24px" }}>
+              <div className="stat-card">
+                <div className="stat-label">QUEUED JOBS</div>
+                <div className="stat-value">{jobStats.QUEUED || 0}</div>
+                <div className="stat-caption">Awaiting execution time</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">IN-FLIGHT LEASES</div>
+                <div className="stat-value" style={{ color: "#38bdf8" }}>{jobStats.PROCESSING || 0}</div>
+                <div className="stat-caption">Actively processing</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">SUCCEEDED</div>
+                <div className="stat-value" style={{ color: "#34d399" }}>{jobStats.SUCCEEDED || 0}</div>
+                <div className="stat-caption">Published successfully</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">RETRY WAIT</div>
+                <div className="stat-value" style={{ color: "#fbbf24" }}>{jobStats.RETRY_WAIT || 0}</div>
+                <div className="stat-caption">Backoff delay active</div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">ATTENTION / FAILED</div>
+                <div className="stat-value" style={{ color: "#f87171" }}>
+                  {(jobStats.NEEDS_ATTENTION || 0) + (jobStats.PERMANENTLY_FAILED || 0) + (jobStats.OUTCOME_UNKNOWN || 0)}
+                </div>
+                <div className="stat-caption">Errors & ambiguous outcomes</div>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="post-filter-row" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px", flexWrap: "wrap", gap: "12px" }}>
+              <div className="status-filter-pills" style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                {["ALL", "QUEUED", "PROCESSING", "SUCCEEDED", "RETRY_WAIT", "NEEDS_ATTENTION", "PERMANENTLY_FAILED", "CANCELLED", "OUTCOME_UNKNOWN"].map((s) => (
+                  <button
+                    key={s}
+                    className={`filter-pill ${jobStatusFilter === s ? "active" : ""}`}
+                    onClick={() => setJobStatusFilter(s)}
+                  >
+                    {s.replace("_", " ")}
+                  </button>
+                ))}
+              </div>
+              <select
+                className="filter-select"
+                value={jobPlatformFilter}
+                onChange={(e) => setJobPlatformFilter(e.target.value)}
+                style={{ background: "#0f172a", color: "#f8fafc", border: "1px solid #334155", borderRadius: "6px", padding: "6px 12px" }}
+              >
+                <option value="ALL">All Platforms</option>
+                <option value="x">X (Twitter)</option>
+                <option value="linkedin">LinkedIn</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="youtube">YouTube</option>
+              </select>
+            </div>
+
+            {/* Jobs Table */}
+            <div className="recent-posts-card">
+              <div className="card-head">
+                <div>
+                  <h3>Job Queue Registry</h3>
+                  <span>{jobs.length} jobs matching current filter</span>
+                </div>
+              </div>
+
+              {jobsLoading ? (
+                <div className="loading-state">Loading publishing jobs...</div>
+              ) : jobs.length === 0 ? (
+                <div className="empty-state">
+                  <p>No publishing jobs found for the selected filter.</p>
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="posts-table">
+                    <thead>
+                      <tr>
+                        <th>Status</th>
+                        <th>Platform</th>
+                        <th>Scheduled Run At</th>
+                        <th>Attempts</th>
+                        <th>Lease Owner</th>
+                        <th>External ID / Error</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {jobs.map((job) => {
+                        const isRetryable = job.status === "NEEDS_ATTENTION" || job.status === "PERMANENTLY_FAILED" || job.status === "RETRY_WAIT";
+                        const isCancellable = job.status === "QUEUED" || job.status === "RETRY_WAIT";
+                        const isReconcilable = job.status === "OUTCOME_UNKNOWN";
+
+                        return (
+                          <tr key={job.id}>
+                            <td>
+                              <span className={`status-pill pill-${job.status.toLowerCase().replace("_", "-")}`}>
+                                {job.status}
+                              </span>
+                            </td>
+                            <td>
+                              <span className="platform-tag" style={{ textTransform: "uppercase" }}>{job.platform}</span>
+                            </td>
+                            <td>
+                              <div style={{ fontSize: "13px" }}>{dateLabel(job.run_at)}</div>
+                              {job.next_retry_at && (
+                                <div style={{ fontSize: "11px", color: "#fbbf24" }}>
+                                  Next Retry: {dateLabel(job.next_retry_at)}
+                                </div>
+                              )}
+                            </td>
+                            <td>
+                              <span style={{ fontSize: "12px", fontFamily: "monospace" }}>
+                                {job.attempts_count} / {job.max_attempts}
+                              </span>
+                            </td>
+                            <td>
+                              <span style={{ fontSize: "11px", color: "#94a3b8", fontFamily: "monospace" }}>
+                                {job.lease_owner ? job.lease_owner.slice(0, 16) : "—"}
+                                {job.lease_token > 0 ? ` (t:${job.lease_token})` : ""}
+                              </span>
+                            </td>
+                            <td style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {job.external_post_id ? (
+                                <span style={{ color: "#34d399", fontFamily: "monospace", fontSize: "12px" }}>
+                                  {job.external_post_id}
+                                </span>
+                              ) : job.last_error_code ? (
+                                <span style={{ color: "#f87171", fontSize: "12px" }} title={job.last_error_message || ""}>
+                                  {job.last_error_code}
+                                </span>
+                              ) : (
+                                <span style={{ color: "#64748b" }}>—</span>
+                              )}
+                            </td>
+                            <td>
+                              <div style={{ display: "flex", gap: "6px" }}>
+                                {isRetryable && (
+                                  <button
+                                    className="action-btn-small btn-retry"
+                                    onClick={() => void handleRetryJob(job.id)}
+                                    title="Re-enqueue job immediately"
+                                  >
+                                    Retry
+                                  </button>
+                                )}
+                                {isCancellable && (
+                                  <button
+                                    className="action-btn-small btn-cancel"
+                                    onClick={() => void handleCancelJob(job.id)}
+                                    title="Cancel scheduled release"
+                                  >
+                                    Cancel
+                                  </button>
+                                )}
+                                {isReconcilable && (
+                                  <button
+                                    className="action-btn-small btn-reconcile"
+                                    onClick={() => setSelectedJobForReconcile(job)}
+                                    title="Reconcile ambiguous outcome"
+                                  >
+                                    Reconcile
+                                  </button>
+                                )}
+                                <button
+                                  className="action-btn-small btn-history"
+                                  onClick={() => void handleViewAttempts(job)}
+                                  title="Inspect attempt execution logs"
+                                >
+                                  Attempts
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* SECTION: SOCIAL ACCOUNTS */}
         {active === "Social Accounts" && (
           <div className="content-wrap">
@@ -2005,6 +2407,154 @@ export default function Home() {
               </button>
               <button className="btn-primary" onClick={() => void handleConfirmReschedule()}>
                 Update Schedule
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 5: ATTEMPT HISTORY MODAL */}
+      {selectedJobForAttempts && (
+        <div className="modal-backdrop" onClick={() => setSelectedJobForAttempts(null)}>
+          <div className="modal-card modal-large" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "700px" }}>
+            <div className="modal-header">
+              <div>
+                <h3>Execution Attempts</h3>
+                <span style={{ fontSize: "12px", color: "#64748b" }}>
+                  Job ID: {selectedJobForAttempts.id} · Platform: {selectedJobForAttempts.platform.toUpperCase()}
+                </span>
+              </div>
+              <button className="modal-close-btn" onClick={() => setSelectedJobForAttempts(null)}>×</button>
+            </div>
+            <div className="modal-body">
+              {attemptsLoading ? (
+                <div style={{ textAlign: "center", padding: "24px", color: "#64748b" }}>Loading attempt logs...</div>
+              ) : jobAttempts.length === 0 ? (
+                <div style={{ textAlign: "center", padding: "24px", color: "#64748b" }}>
+                  No execution attempts recorded for this job yet.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {jobAttempts.map((att: any) => (
+                    <div
+                      key={att.id}
+                      style={{
+                        border: "1px solid #334155",
+                        background: "#0f172a",
+                        borderRadius: "8px",
+                        padding: "12px",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px", alignItems: "center" }}>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <span style={{ fontWeight: 600, color: "#f8fafc" }}>Attempt #{att.attempt_number}</span>
+                          <span
+                            className={`status-pill pill-${att.status === "SUCCESS" ? "succeeded" : att.status === "RETRY" ? "retry-wait" : "permanently-failed"}`}
+                          >
+                            {att.status}
+                          </span>
+                          <span style={{ fontSize: "12px", color: "#94a3b8" }}>HTTP {att.http_status || "—"}</span>
+                        </div>
+                        <span style={{ fontSize: "11px", color: "#64748b" }}>
+                          {att.duration_ms}ms · {dateLabel(att.executed_at)}
+                        </span>
+                      </div>
+                      {att.error_code && (
+                        <div style={{ fontSize: "12px", color: "#f87171", marginBottom: "6px" }}>
+                          <strong>{att.error_code}</strong>: {att.error_message}
+                        </div>
+                      )}
+                      {att.response_payload && att.response_payload !== "{}" && (
+                        <pre
+                          style={{
+                            background: "#020617",
+                            padding: "8px",
+                            borderRadius: "4px",
+                            fontSize: "11px",
+                            color: "#94a3b8",
+                            overflowX: "auto",
+                            margin: 0,
+                          }}
+                        >
+                          {(() => {
+                            try {
+                              return JSON.stringify(JSON.parse(att.response_payload), null, 2);
+                            } catch {
+                              return att.response_payload;
+                            }
+                          })()}
+                        </pre>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button className="btn-secondary" onClick={() => setSelectedJobForAttempts(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 6: RECONCILE OUTCOME MODAL */}
+      {selectedJobForReconcile && (
+        <div className="modal-backdrop" onClick={() => setSelectedJobForReconcile(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Reconcile Ambiguous Outcome</h3>
+              <button className="modal-close-btn" onClick={() => setSelectedJobForReconcile(null)}>×</button>
+            </div>
+            <div className="modal-body">
+              <p style={{ fontSize: "12px", color: "#94a3b8", marginBottom: "16px" }}>
+                This job entered <strong>OUTCOME_UNKNOWN</strong> because the network connection was severed while the provider was executing. Verify whether the post was published on the platform before proceeding.
+              </p>
+
+              <div className="form-group" style={{ marginBottom: "16px" }}>
+                <label className="form-label">Resolution Action</label>
+                <div style={{ display: "flex", gap: "12px", marginTop: "6px" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "#f8fafc", cursor: "pointer" }}>
+                    <input
+                      type="radio"
+                      name="reconcileAction"
+                      checked={reconcileAction === "CONFIRM_SUCCEEDED"}
+                      onChange={() => setReconcileAction("CONFIRM_SUCCEEDED")}
+                    />
+                    Confirm Succeeded (Post Exists Remotely)
+                  </label>
+                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "#f8fafc", cursor: "pointer" }}>
+                    <input
+                      type="radio"
+                      name="reconcileAction"
+                      checked={reconcileAction === "FORCE_RETRY"}
+                      onChange={() => setReconcileAction("FORCE_RETRY")}
+                    />
+                    Force Re-enqueue (Post Does Not Exist)
+                  </label>
+                </div>
+              </div>
+
+              {reconcileAction === "CONFIRM_SUCCEEDED" && (
+                <div className="form-group">
+                  <label className="form-label">Remote Post ID (Optional)</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 182736458291..."
+                    value={reconcileExtId}
+                    onChange={(e) => setReconcileExtId(e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button className="btn-secondary" onClick={() => setSelectedJobForReconcile(null)}>
+                Cancel
+              </button>
+              <button className="btn-primary" onClick={() => void handleConfirmReconcile()}>
+                Apply Reconciliation
               </button>
             </div>
           </div>
