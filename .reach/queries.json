@@ -1,0 +1,299 @@
+{
+  "catalog_id": "all",
+  "queries": [
+    {
+      "query_id": "gh-ui-ux-pro-max",
+      "text": "UI/UX design intelligence for modern dashboard with glassmorphism, UX guidelines, typography, and component styling tokens",
+      "expected_skill": "ui-ux-pro-max",
+      "acceptable_skills": [
+        "popular-web-designs"
+      ],
+      "notes": "Testing UI/UX design intelligence and CSS styling guidance"
+    },
+    {
+      "query_id": "gh-spec-driven-dev",
+      "text": "Creates specs before coding: draft a PRD requirements document with capability map and scope for a new feature",
+      "expected_skill": "spec-driven-development",
+      "notes": "Testing specification authoring"
+    },
+    {
+      "query_id": "gh-web-perf",
+      "text": "Profile and optimize Largest Contentful Paint (LCP), bundle size, and reduce database N+1 query latency",
+      "expected_skill": "web-performance-optimization",
+      "notes": "Testing performance optimization routing"
+    },
+    {
+      "query_id": "gh-a11y-eng",
+      "text": "Audit this frontend page for WCAG 2.2 AA accessibility violations, screen reader labels, and keyboard focus traps",
+      "expected_skill": "accessibility-engineering",
+      "notes": "Testing accessibility conformance auditing"
+    },
+    {
+      "query_id": "gh-api-design",
+      "text": "Design REST and GraphQL API endpoint contracts, schemas, and TypeScript interfaces between backend and frontend",
+      "expected_skill": "api-and-interface-design",
+      "notes": "Testing API interface design contract"
+    },
+    {
+      "query_id": "gh-sec-hardening",
+      "text": "Perform a security audit for OWASP Top 10 vulnerabilities, SQL injection, input sanitization, and CORS headers",
+      "expected_skill": "security-and-hardening",
+      "notes": "Testing security audit routing"
+    },
+    {
+      "query_id": "gh-subagent-dev",
+      "text": "Execute this complex multi-step implementation plan using independent subagents in the current session",
+      "expected_skill": "subagent-driven-development",
+      "notes": "Testing subagent orchestration"
+    },
+    {
+      "query_id": "gh-verify-before-comp",
+      "text": "Verify unit tests and build output with empirical evidence before claiming completion or committing code",
+      "expected_skill": "verification-before-completion",
+      "notes": "Testing completion verification discipline"
+    },
+    {
+      "query_id": "gh-playwright-testing",
+      "text": "Write Playwright end-to-end tests to automate browser navigation, form submissions, and UI regression screenshots",
+      "expected_skill": "playwright-testing",
+      "notes": "Testing Playwright browser automation"
+    },
+    {
+      "query_id": "gh-social-content-cal",
+      "text": "Create a multi-platform social media campaign content calendar with posting schedules and post drafts",
+      "expected_skill": "social-media-content-calendar",
+      "notes": "Testing social media marketing calendar planning"
+    },
+    {
+      "query_id": "hermes-claude-code",
+      "text": "Delegate this coding feature to Claude Code CLI to run tests and create a pull request",
+      "expected_skill": "claude-code",
+      "notes": "Testing delegation to Anthropic Claude Code"
+    },
+    {
+      "query_id": "hermes-codex",
+      "text": "Delegate this code implementation task to OpenAI Codex CLI",
+      "expected_skill": "codex",
+      "notes": "Testing delegation to OpenAI Codex CLI"
+    },
+    {
+      "query_id": "hermes-doc-action-items",
+      "text": "Extract all actionable tasks, cited obligations, and deadlines from this agreement document",
+      "expected_skill": "document-to-action-items",
+      "acceptable_skills": [
+        "pdf"
+      ],
+      "notes": "Testing action item extraction from documents"
+    },
+    {
+      "query_id": "hermes-meeting-action-items",
+      "text": "Parse these raw meeting minutes into cited decisions, task owners, and follow-up tickets",
+      "expected_skill": "meeting-action-items",
+      "notes": "Testing action item extraction from meetings"
+    },
+    {
+      "query_id": "hermes-office",
+      "text": "Generate a formatted Microsoft Word docx report and Excel spreadsheet workbook with financial tables",
+      "expected_skill": "microsoft-office",
+      "notes": "Testing Word/Excel generation"
+    },
+    {
+      "query_id": "hermes-pdf",
+      "text": "Merge multiple PDF files into one, fill in PDF form fields, and extract OCR text",
+      "expected_skill": "pdf",
+      "notes": "Testing PDF manipulation"
+    },
+    {
+      "query_id": "hermes-simplify-code",
+      "text": "Run parallel agent cleanup and simplify recently modified code changes",
+      "expected_skill": "simplify-code",
+      "notes": "Testing code simplification"
+    },
+    {
+      "query_id": "hermes-systematic-debug",
+      "text": "Diagnose this mysterious intermittent backend crash using a systematic 4-phase root cause debugging loop",
+      "expected_skill": "systematic-debugging",
+      "notes": "Testing 4-phase root cause debugging"
+    },
+    {
+      "query_id": "hermes-dogfood",
+      "text": "Perform exploratory QA testing on the web app to discover user-facing visual glitches and broken links",
+      "expected_skill": "dogfood",
+      "notes": "Testing exploratory QA"
+    },
+    {
+      "query_id": "hermes-spike",
+      "text": "Build a quick throwaway spike prototype to evaluate whether Redis or Memcached is faster for this cache layer",
+      "expected_skill": "spike",
+      "notes": "Testing experimental spike prototyping"
+    },
+    {
+      "query_id": "hermes-youtube",
+      "text": "Convert YouTube transcripts to summaries, threads, and blogs",
+      "expected_skill": "youtube-content",
+      "notes": "Testing YouTube transcript repurposing"
+    },
+    {
+      "query_id": "hermes-arxiv",
+      "text": "Search arXiv papers for recent research publications on sparse attention mechanisms",
+      "expected_skill": "arxiv",
+      "notes": "Testing arXiv academic paper search"
+    },
+    {
+      "query_id": "hermes-obsidian",
+      "text": "Create and link notes in my personal Obsidian knowledge vault with bidirectional tags",
+      "expected_skill": "obsidian",
+      "notes": "Testing Obsidian vault note management"
+    },
+    {
+      "query_id": "hermes-citations",
+      "text": "Synthesize this technical research answer with strict grounded citations and primary source links",
+      "expected_skill": "grounded-citations",
+      "notes": "Testing grounded source citations"
+    },
+    {
+      "query_id": "hermes-competitor-mon",
+      "text": "Monitor competitor companies for funding announcements, press releases, and executive leadership changes",
+      "expected_skill": "competitor-news-monitor",
+      "notes": "Testing competitor intelligence monitoring"
+    },
+    {
+      "query_id": "hermes-price-mon",
+      "text": "Track prices for airline flights or ecommerce listings and alert when price drops below threshold",
+      "expected_skill": "product-price-monitor",
+      "notes": "Testing price tracking and alerting"
+    },
+    {
+      "query_id": "hermes-arch-diag",
+      "text": "Generate a dark-themed SVG cloud architecture diagram showing microservices, databases, and load balancers",
+      "expected_skill": "architecture-diagram",
+      "notes": "Testing architecture diagram generation"
+    },
+    {
+      "query_id": "hermes-manim",
+      "text": "Create an animated 3Blue1Brown style mathematical explanation video using Manim Python code",
+      "expected_skill": "manim-video",
+      "notes": "Testing Manim animation generation"
+    },
+    {
+      "query_id": "hermes-ascii-vid",
+      "text": "Convert this short video into a colorful retro ASCII terminal video animation MP4",
+      "expected_skill": "ascii-video",
+      "notes": "Testing ASCII video conversion"
+    },
+    {
+      "query_id": "hermes-p5js",
+      "text": "Write a generative art canvas interactive sketch in p5.js with particle physics and fluid motion",
+      "expected_skill": "p5js",
+      "notes": "Testing p5js generative art"
+    },
+    {
+      "query_id": "hermes-infographic",
+      "text": "Infographics: 21 layouts x 21 styles visual explanation of system components",
+      "expected_skill": "baoyu-infographic",
+      "notes": "Testing Baoyu infographic layouts"
+    },
+    {
+      "query_id": "hermes-email-triage",
+      "text": "Triage my unread email inbox, prioritize urgent messages, and draft respectful replies safely",
+      "expected_skill": "email-inbox-triage",
+      "notes": "Testing email inbox triaging"
+    },
+    {
+      "query_id": "hermes-himalaya",
+      "text": "Use the Himalaya CLI to check IMAP mailboxes and send an SMTP email from the terminal",
+      "expected_skill": "himalaya",
+      "notes": "Testing Himalaya CLI email interaction"
+    },
+    {
+      "query_id": "hermes-gws",
+      "text": "Manage Google Drive files, Calendar events, and Google Sheets using the gws CLI",
+      "expected_skill": "google-workspace",
+      "notes": "Testing Google Workspace CLI integration"
+    },
+    {
+      "query_id": "hermes-github",
+      "text": "Create a GitHub pull request, list open issues, and request code reviews using the gh CLI",
+      "expected_skill": "github",
+      "notes": "Testing GitHub gh CLI commands"
+    },
+    {
+      "query_id": "hermes-maps",
+      "text": "Geocode this address, lookup nearby points of interest, and calculate driving directions via OpenStreetMap",
+      "expected_skill": "maps",
+      "notes": "Testing OpenStreetMap geocoding and routing"
+    },
+    {
+      "query_id": "hermes-agent-meta",
+      "text": "Configure Hermes Agent personality prompts, theme styles, and runtime model orchestration",
+      "expected_skill": "hermes-agent",
+      "notes": "Testing Hermes Agent internal configuration"
+    },
+    {
+      "query_id": "hermes-tdd",
+      "text": "Implement this feature using strict Test-Driven Development with RED-GREEN-REFACTOR cycles",
+      "expected_skill": "test-driven-development",
+      "notes": "Testing strict TDD workflow"
+    },
+    {
+      "query_id": "hermes-pop-web-design",
+      "text": "Style this landing page following the design system aesthetics of Linear or Stripe with HTML and CSS",
+      "expected_skill": "popular-web-designs",
+      "notes": "Testing popular design systems styling"
+    },
+    {
+      "query_id": "hermes-codebase-inspect",
+      "text": "Analyze lines of code, programming language ratios, and code complexity using pygount",
+      "expected_skill": "codebase-inspection",
+      "notes": "Testing pygount codebase analysis"
+    },
+    {
+      "query_id": "hermes-blocked-page",
+      "text": "Fetch content from a blocked webpage that returned HTTP 403 Forbidden using web archives or headless fallback",
+      "expected_skill": "blocked-page-recovery",
+      "notes": "Testing blocked page recovery"
+    },
+    {
+      "query_id": "hermes-songwriting",
+      "text": "Compose song lyrics with verse-chorus rhyme structures and generate Suno AI music prompts",
+      "expected_skill": "songwriting-and-ai-music",
+      "notes": "Testing songwriting and Suno prompts"
+    },
+    {
+      "query_id": "hermes-humanizer",
+      "text": "Humanize this drafted blog post by removing obvious AI phrasing, buzzwords, and robotic cadence",
+      "expected_skill": "humanizer",
+      "notes": "Testing humanizer prose cleanup"
+    },
+    {
+      "query_id": "hermes-weekly-review",
+      "text": "Conduct a weekly review reset of stalled projects, pending commitments, and plan goals for next week",
+      "expected_skill": "weekly-review-planning",
+      "notes": "Testing weekly review planning"
+    },
+    {
+      "query_id": "hermes-teams-pipeline",
+      "text": "Process Microsoft Teams meeting recordings, extract transcripts, and generate executive summaries",
+      "expected_skill": "teams-meeting-pipeline",
+      "notes": "Testing Microsoft Teams meeting pipeline"
+    },
+    {
+      "query_id": "hermes-req-code-rev",
+      "text": "Run a pre-commit code review scan on this diff for quality gates, security vulnerabilities, and code standards",
+      "expected_skill": "requesting-code-review",
+      "notes": "Testing pre-commit code review request"
+    },
+    {
+      "query_id": "hermes-claude-design",
+      "text": "Design a standalone single-file HTML prototype for a SaaS landing page with responsive styling",
+      "expected_skill": "claude-design",
+      "notes": "Testing one-off HTML prototype design"
+    },
+    {
+      "query_id": "hermes-computer-use",
+      "text": "Drive desktop OS actions, take screenshots of desktop windows, and trigger mouse or keyboard input",
+      "expected_skill": "computer-use",
+      "notes": "Testing desktop computer use automation"
+    }
+  ]
+}

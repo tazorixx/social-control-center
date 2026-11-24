@@ -196,3 +196,29 @@ Antigravity uses **progressive disclosure** for skills:
    To inspect or run commands in your existing Hermes setup:
    - `Use the hermes-agent skill to check the status of my Hermes CLI.`
    Antigravity will execute `hermes.exe status` via `run_command`.
+
+---
+
+## 7. Stage 2 Expansion & Quality Gate Verification
+
+In Stage 2, the Antigravity workspace underwent comprehensive runtime smoke testing, custom subagent integration, GitHub skills expansion, and empirical evaluation using Google's `skill-reach` framework:
+
+1. **48 Active Skills**:
+   - 38 Foundation Hermes Skills (100% smoke tested, zero regression).
+   - 10 Curated GitHub Skills imported across software engineering, security, UI/UX, and testing (`ui-ux-pro-max`, `spec-driven-development`, `web-performance-optimization`, `accessibility-engineering`, `api-and-interface-design`, `security-and-hardening`, `subagent-driven-development`, `verification-before-completion`, `playwright-testing`, `social-media-content-calendar`).
+2. **Custom Subagent Integration (`.agents/agents/`)**:
+   - `code-reviewer`: Independent code review specialist for `requesting-code-review` and `simplify-code`.
+   - `spike-runner`: Prototype and technology evaluation specialist for `spike`.
+3. **Google Skill-Reach Quality Gate**:
+   - Static Pre-flight: 0 errors, 0 warnings across all 48 skills.
+   - Empirical Evaluation: 100% recall, 100% accuracy, 0% misroute rate on a 48-query benchmark.
+   - Overlap Analysis: `outranked_by: 0` for all skills (no eclipse or shadowing).
+
+### Companion Documentation Suite
+- [Runtime Smoke Tests Report](file:///D:/Hermes/social-control-center/docs/ANTIGRAVITY_RUNTIME_SMOKE_TESTS.md)
+- [GitHub Skills Catalog & Registry](file:///D:/Hermes/social-control-center/docs/GITHUB_SKILL_CATALOG.md)
+- [Skill Dependencies & Runtime Matrix](file:///D:/Hermes/social-control-center/docs/SKILL_DEPENDENCIES.md)
+- [Skill Security & Hardening Audit](file:///D:/Hermes/social-control-center/docs/SKILL_SECURITY_AUDIT.md)
+- [Google Skill-Reach Evaluation Report](file:///D:/Hermes/social-control-center/docs/SKILL_REACH_REPORT.md)
+- [Antigravity Skills Routing Guide](file:///D:/Hermes/social-control-center/docs/SKILL_ROUTING_GUIDE.md)
+

@@ -5,3 +5,8 @@ out/
 !.env.local.example
 .DS_Store
 *.log
+__pycache__/
+*.py[cod]
+*$py.class
+scratch/
+.venv/
