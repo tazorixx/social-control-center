@@ -38,7 +38,7 @@ erDiagram
         string id PK
         string title
         string master_content
-        string status "DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, SCHEDULED, PUBLISHED, FAILED, ARCHIVED"
+        string status "DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, SCHEDULED, PARTIALLY_PUBLISHED, PUBLISHED, FAILED, ARCHIVED"
         datetime scheduled_at
         datetime published_at
         string created_by
@@ -99,16 +99,21 @@ erDiagram
         string platform
         string account_id FK
         string timezone
-        string status "QUEUED, PROCESSING, SUCCESS, RETRY, FAILED, CANCELLED"
+        string status "QUEUED, PROCESSING, SUCCEEDED, RETRY_WAIT, NEEDS_ATTENTION, PERMANENTLY_FAILED, CANCELLED, OUTCOME_UNKNOWN"
         string idempotency_key UK
         datetime run_at
-        datetime lease_expires_at
-        datetime next_retry_at
+        string payload "Immutable JSON content snapshot"
         integer attempts_count
         integer max_attempts
-        string locked_by
-        datetime locked_at
-        string error_message
+        string lease_owner
+        integer lease_token "Monotonic fencing token"
+        datetime lease_expires_at
+        datetime heartbeat_at
+        datetime started_at
+        datetime finished_at
+        datetime next_retry_at
+        string last_error_code
+        string last_error_message
         string provider_response
         string external_post_id
         datetime created_at
@@ -122,8 +127,21 @@ erDiagram
         string status "SUCCESS, RETRY, FATAL"
         integer http_status
         string response_payload "JSON object"
+        string error_code
+        string error_message
         datetime executed_at
         integer duration_ms
+    }
+
+    WORKER_HEARTBEATS {
+        string worker_id PK
+        string hostname
+        integer pid
+        string status "STARTING, HEALTHY, STALE, STOPPED, ERROR"
+        integer active_jobs_count
+        datetime started_at
+        datetime last_heartbeat_at
+        string metadata "JSON object"
     }
 
     ANALYTICS_SNAPSHOTS {

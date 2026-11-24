@@ -126,39 +126,45 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    participant W as Publishing Worker
-    participant DB as SQLite DB
-    participant A as Platform Adapter
-    participant P as Social API (X, Meta, etc.)
+    participant W as WorkerRunner (Daemon)
+    participant L as LeaseManager
+    participant DB as SQLite WAL DB
+    participant PR as ProviderRegistry
+    participant P as IPublishingProvider
 
-    W->>DB: Query due jobs: status=SCHEDULED AND scheduled_at <= now
-    DB-->>W: Return due jobs list
-    loop For each job
-        W->>DB: ATOMIC LEASE: Set status=PROCESSING, locked_by=worker_id, locked_at=now
-        DB-->>W: Lease confirmed (Prevents double execution)
-        W->>A: publish(variant, account, idempotency_key)
-        A->>P: HTTPS POST with Idempotency-Key
-        alt Publishing Success (HTTP 200/201)
-            P-->>A: { id: "ext_123", permalink: "https://..." }
-            A-->>W: PublishResult(success=true, externalId, url)
-            W->>DB: UPDATE job & post status=PUBLISHED, external_post_id, published_at=now
-            W->>DB: INSERT publishing_attempt(status=SUCCESS, http_code=200)
-        else Recoverable Failure (HTTP 429, 503, Timeout)
-            P-->>A: HTTP Error response
-            A-->>W: PublishResult(success=false, retryable=true, error)
-            alt Attempts < Max (3)
-                W->>DB: UPDATE job status=SCHEDULED, scheduled_at=now + backoff, attempts += 1
-                W->>DB: INSERT publishing_attempt(status=RETRY, http_code, error)
-            else Attempts >= Max
-                W->>DB: UPDATE job & post status=FAILED, error_message
-                W->>DB: INSERT publishing_attempt(status=FATAL, error)
-            end
-        else Fatal Client Error (HTTP 400, 401, 403)
-            P-->>A: HTTP Error response
-            A-->>W: PublishResult(success=false, retryable=false, error)
-            W->>DB: UPDATE job & post status=FAILED, error_message
-            W->>DB: INSERT publishing_attempt(status=FATAL, error)
+    W->>L: claimDueJob(workerId, leaseDuration=60s)
+    L->>DB: BEGIN IMMEDIATE: SELECT due job (QUEUED/RETRY_WAIT or expired PROCESSING)
+    L->>DB: UPDATE publishing_jobs SET status=PROCESSING, lease_token=lease_token+1, lease_owner=workerId
+    DB-->>L: Return claimed job with monotonic fencing token
+    L-->>W: Return JobContext
+    par In-flight Lease Heartbeat
+        loop Every 10s
+            W->>L: heartbeatJob(jobId, leaseToken, extendSec=30)
+            L->>DB: UPDATE publishing_jobs SET lease_expires_at=now+30s WHERE id=jobId AND lease_token=token
         end
+    and Dispatch Execution
+        W->>PR: getProvider(platform)
+        PR-->>W: provider (e.g. MockPublishingProvider / LiveAdapter)
+        W->>P: publish(requestWithSnapshotPayload)
+        P-->>W: PublishingResponse
+    end
+    alt Success (HTTP 200/201)
+        W->>L: completeJob(jobId, leaseToken, response, attemptNumber)
+        L->>DB: Atomic verify lease_token == token -> UPDATE status=SUCCEEDED, external_post_id
+        L->>DB: INSERT publishing_attempts(status=SUCCESS, http_status=200, duration_ms)
+        L->>DB: syncParentPostStatus(postId) -> Roll up to PUBLISHED or PARTIALLY_PUBLISHED
+    else Retryable Error (HTTP 429, 503, Timeout)
+        W->>L: failJob(jobId, leaseToken, response, RETRY_WAIT, nextRetryAt, attemptNumber)
+        L->>DB: Calculate exponential backoff + jitter -> UPDATE status=RETRY_WAIT, next_retry_at
+        L->>DB: INSERT publishing_attempts(status=RETRY, error_code, error_message)
+    else Fatal Error (HTTP 401, 403, 422)
+        W->>L: failJob(jobId, leaseToken, response, NEEDS_ATTENTION, null, attemptNumber)
+        L->>DB: UPDATE status=NEEDS_ATTENTION, last_error_code
+        L->>DB: INSERT publishing_attempts(status=FATAL, error_code, error_message)
+    else Ambiguous Outcome (Connection Reset)
+        W->>L: failJob(jobId, leaseToken, response, OUTCOME_UNKNOWN, null, attemptNumber)
+        L->>DB: UPDATE status=OUTCOME_UNKNOWN (Automated retries halted; quarantined)
+        L->>DB: INSERT publishing_attempts(status=FATAL, error_code='OUTCOME_UNKNOWN')
     end
 ```
 

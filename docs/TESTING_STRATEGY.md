@@ -58,7 +58,14 @@ flowchart TD
 | **TC-08** | Approval Workflow | `ApprovalService` | Multi-state machine, mandatory feedback, audit trail | 4 unit + 1 API + E2E passing | **DONE** | `tests/services/approval.test.ts`, `tests/api/approval.test.ts` |
 | **TC-09** | Publishing Job Queueing | `JobService` | Idempotent jobs queued, rescheduled, cancelled | 2 unit tests passing | **DONE** | `tests/services/job.test.ts` |
 | **TC-10** | Database Hot Backup & Restore | `backupDatabase`, `restoreDatabase` | `VACUUM INTO` backup and safe WAL purge restore | Hot backup & recovery verified | **DONE** | `tests/db/backup-restore.test.ts` |
-| **TC-11** | Full E2E Browser Flows | Dashboard, Studio, Calendar, Media, Approval | 16 browser tests passing on Chromium & WebKit | 16 / 16 passed | **DONE** | `npx playwright test` |
+| **TC-11** | Full E2E Browser Flows | Dashboard, Studio, Calendar, Media, Approval | 16 browser tests passing on Chromium & Safari | 16 / 16 passed | **DONE** | `tests/e2e/control-center.spec.ts` |
+| **TC-12** | Database Migration 4 | `src/lib/db/index.ts` | Upgrades jobs table, adds fencing tokens & heartbeats | 8 statuses, tokens, heartbeats verified | **DONE** | `tests/db/database.test.ts` |
+| **TC-13** | Mock Publishing Provider | `MockPublishingProvider` | 8 deterministic scenarios and outcome reconciliation | 9 tests passing | **DONE** | `tests/publishing/mock-provider.test.ts` |
+| **TC-14** | Exponential Backoff & Retry | `RetryPolicy` | Exponential backoff, jitter, fatal classification | 7 tests passing | **DONE** | `tests/worker/retry-policy.test.ts` |
+| **TC-15** | Atomic Leasing & Fencing Tokens | `LeaseManager` | `BEGIN IMMEDIATE` claim, monotonic token increment | 6 tests passing | **DONE** | `tests/worker/lease-manager.test.ts` |
+| **TC-16** | Multi-Worker Concurrency | `WorkerRunner`, `LeaseManager` | Multi-worker claims, stale token rejection, race tests | 4 tests passing | **DONE** | `tests/worker/concurrency.test.ts` |
+| **TC-17** | Data Integrity & State Rollup | Rollup & Persistence | `PARTIALLY_PUBLISHED` rollup, crash recovery | 4 tests passing | **DONE** | `tests/worker/integrity.test.ts` |
+| **TC-18** | Publishing Queue E2E Suite | Queue UI, Modals, Worker Badge | Full browser interaction on Chromium & Mobile Safari | 10 / 10 passed (26 total E2E) | **DONE** | `tests/e2e/publishing-queue.spec.ts` |
 
 ---
 

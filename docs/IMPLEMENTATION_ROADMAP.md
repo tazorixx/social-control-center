@@ -36,21 +36,19 @@ flowchart LR
 - **Objective**: Complete CRUD operations for social posts, multi-platform tabs (master caption vs platform overrides), media library with magic byte verification, safe binary serving, platform compliance validation rules, multi-stage approval workflow with mandatory rejection feedback, and full month/week/day publishing calendar with reschedule guards.
 - **Status**: **100% COMPLETED & VERIFIED** (20-point acceptance test matrix passing; 37 Vitest tests passing; 16 Playwright E2E tests passing; `docs/MILESTONE_2_IMPLEMENTATION_REPORT.md`).
 
-### Milestone 3 — Industrial Publishing Engine & Worker [NEXT IN EXECUTION]
+### Milestone 3 — Industrial Publishing Engine & Worker [COMPLETED & VERIFIED]
 - **Objective**: Build an atomic, idempotent background job worker that leases, executes, and retries publishing tasks.
 - **Key Deliverables**:
-  1. `PublishEngine` background runner with atomic SQLite row leases (`locked_by`, `locked_at`).
-  2. Idempotency key generation (UUID v5) preventing duplicate external dispatches.
-  3. Retry mechanism with exponential backoff and jitter for transient errors (HTTP 429, 503).
-  4. Detailed audit trail logging every HTTP attempt, duration, and response payload.
-  5. `TestSimulatedAdapter` verifying complete success, retry, and fatal paths in automated CI.
-- **Acceptance Criteria**:
-  - Simulated network failure triggers exact exponential backoff.
-  - Simultaneous worker triggers cannot lease the same job twice (double-publish prevention).
-  - 100% test coverage over worker state transitions.
+  1. `WorkerRunner` background daemon (`npm run worker`) with atomic SQLite `BEGIN IMMEDIATE` row leases.
+  2. Monotonic fencing tokens (`lease_token`) preventing double execution from expired or stale leases.
+  3. Mathematical exponential backoff with $\pm 20\%$ jitter for transient errors (HTTP 429, 503, timeouts).
+  4. Immutable content snapshots (`payload`) and comprehensive attempt history logging with duration and headers.
+  5. `MockPublishingProvider` supporting 8 deterministic simulation scenarios with outcome reconciliation.
+  6. Dedicated "Publishing Queue" UI, live worker status pill badge, Attempt History and Reconcile modals.
+- **Status**: **100% COMPLETED & VERIFIED** (79 Vitest unit/integration tests passing; 26 Playwright E2E browser tests passing; `docs/MILESTONE_3_IMPLEMENTATION_REPORT.md`).
 
-### Milestone 5 — First Live Social Platform Integration
-- **Objective**: Connect the first official social network via OAuth 2.0 PKCE and execute end-to-end publishing.
+### Milestone 4 — Platform Adapters & OAuth Security [NEXT IN EXECUTION]
+- **Objective**: Connect social networks via OAuth 2.0 PKCE and execute end-to-end publishing through the verified engine.
 - **Platform Priority**: **X (Twitter API v2)** or **LinkedIn Community Management API** based on available user credentials.
 - **Key Deliverables**:
   1. OAuth callback route (`/api/auth/[platform]/callback`) with state token verification.

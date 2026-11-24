@@ -38,15 +38,18 @@ In accordance with the Stage 3 Working Agreement, every skill applied during arc
   - `api-and-interface-design` (RESTful routes for `/api/posts/[id]`, `/api/posts/[id]/approval`, `/api/posts/[id]/duplicate`, `/api/media`, `/api/media/[id]`, `/api/media/serve/[filename]`).
   - `systematic-debugging` (SQLite CHECK constraint migration, Playwright locator disambiguation).
   - `test-driven-development` & `playwright-testing` (Vitest suites for services & APIs, Playwright E2E suites).
+- **Milestone 3 (Publishing Engine & Background Worker)**:
+  - `spec-driven-development`: Migration 4 DDL, atomic leasing invariants, fencing tokens, canonical status lifecycle (`docs/PUBLISHING_ENGINE_DESIGN.md`).
+  - `api-and-interface-design`: Provider contract (`IPublishingProvider`, `PublishingRequest`, `PublishingResponse`, `ProviderRegistry`) and management APIs (`/api/jobs`, `/api/worker/status`).
+  - `test-driven-development`: Authoring unit and integration suites for retry policy, lease manager, concurrency, integrity, and mock provider.
+  - `systematic-debugging`: Diagnosing SQLite ISO-8601 string vs `datetime('now')` ordering and Playwright dialog auto-dismissal.
+  - `playwright-testing`: E2E test suite for Publishing Queue, live telemetry, attempt history, and reconciliation modal.
+  - `verification-before-completion`: Verification gates confirming 79 Vitest tests, 26 Playwright E2E tests, clean typecheck, and successful Turbopack build.
 
 ---
 
 ## 3. Upcoming Skill Allocations by Milestone
 
-- **Milestone 3 (Publishing Engine & Background Worker)**:
-  - `systematic-debugging`: Edge-case diagnosis for retry backoff, timeouts, and network drops.
-  - `spike`: Prototype evaluation of worker scheduling intervals and lease locking.
-  - `test-driven-development`: Queue leasing, exponential backoff, attempt recording, idempotency keys.
 - **Milestone 4 (Platform Adapters & OAuth Security)**:
   - `security-and-hardening`: AES-256-GCM token encryption, refresh rotation, OAuth callback validation.
   - `youtube-content`: YouTube Data API v3 video and Shorts upload workflows.
