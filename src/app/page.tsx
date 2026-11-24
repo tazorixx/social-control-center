@@ -166,7 +166,15 @@ export default function Home() {
   // Handle Post Creation
   async function handleCreatePost(event: FormEvent, isScheduled: boolean = false) {
     event.preventDefault();
-    if (!newTitle.trim() || !newContent.trim() || savingPost) return;
+    if (!newTitle.trim() || !newContent.trim()) {
+      setPostNotice("Please provide both a post title and caption content.");
+      return;
+    }
+    if (isScheduled && !newSchedule) {
+      setPostNotice("Please select a date and time to schedule this post.");
+      return;
+    }
+    if (savingPost) return;
 
     setSavingPost(true);
     setPostNotice("");
@@ -466,7 +474,18 @@ export default function Home() {
             </div>
 
             {postNotice && (
-              <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "12px 16px", borderRadius: "8px", marginBottom: "20px", color: "#065f46", fontSize: "12px" }}>
+              <div
+                style={{
+                  background: postNotice.startsWith("✓") ? "#ecfdf5" : "#fef2f2",
+                  border: `1px solid ${postNotice.startsWith("✓") ? "#a7f3d0" : "#fecaca"}`,
+                  padding: "12px 16px",
+                  borderRadius: "8px",
+                  marginBottom: "20px",
+                  color: postNotice.startsWith("✓") ? "#065f46" : "#991b1b",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                }}
+              >
                 {postNotice}
               </div>
             )}
@@ -474,7 +493,7 @@ export default function Home() {
             <div className="overview-grid" style={{ gridTemplateColumns: "1.2fr 0.8fr" }}>
               {/* Post Composer Form */}
               <div className="form-card">
-                <form onSubmit={(e) => void handleCreatePost(e, false)}>
+                <form onSubmit={(e) => void handleCreatePost(e, false)} noValidate>
                   <div className="form-group">
                     <label className="form-label">Post Title (Internal Reference)</label>
                     <input
@@ -532,14 +551,14 @@ export default function Home() {
                     <button
                       type="submit"
                       className="btn-secondary"
-                      disabled={savingPost || !newTitle.trim() || !newContent.trim()}
+                      disabled={savingPost}
                     >
                       {savingPost ? "Saving…" : "Save as Draft"}
                     </button>
                     <button
                       type="button"
                       className="btn-primary"
-                      disabled={savingPost || !newTitle.trim() || !newContent.trim() || !newSchedule}
+                      disabled={savingPost}
                       onClick={(e) => void handleCreatePost(e, true)}
                     >
                       Schedule for Publishing ↗
