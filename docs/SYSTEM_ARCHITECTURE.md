@@ -110,13 +110,14 @@ flowchart TD
   - `TestSimulatedAdapter`: High-fidelity in-memory/file-based adapter for automated testing, simulating network latency, rate limits (HTTP 429), and recoverable/fatal errors.
 
 ### 2.5 Persistence Layer (`src/lib/db/`)
-- **Engine**: SQLite in WAL (Write-Ahead Logging) mode.
+- **Engine**: SQLite in WAL (Write-Ahead Logging) mode (`PRAGMA journal_mode = WAL`, `PRAGMA busy_timeout = 5000`, `PRAGMA synchronous = NORMAL`).
 - **Database File**: `data/social_control.db` (gitignored).
-- **Driver**: Lightweight, fast, synchronous/asynchronous SQLite driver (`better-sqlite3` or typed SQLite schema engine).
+- **Driver**: Node.js 24 Native `node:sqlite` (`DatabaseSync`), requiring zero external binary dependencies.
 - **Properties**:
-  - Zero external database server requirements (runs seamlessly on Windows without Docker).
+  - Zero external database server requirements (runs seamlessly on Windows without Docker or native C++ compilation).
   - ACID transaction support ensuring atomic state updates during publishing job execution.
-  - Automated migration engine executing initial schema creation and version bumps.
+  - Automated migration engine executing initial schema creation and version bumps (Migrations 1, 2, 3 applied).
+  - Online hot backups via `VACUUM INTO` and safe database restore with WAL/SHM purge.
 
 ---
 

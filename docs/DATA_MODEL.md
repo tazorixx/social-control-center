@@ -38,7 +38,7 @@ erDiagram
         string id PK
         string title
         string master_content
-        string status "DRAFT, PENDING_APPROVAL, APPROVED, SCHEDULED, PUBLISHED, FAILED"
+        string status "DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, SCHEDULED, PUBLISHED, FAILED, ARCHIVED"
         datetime scheduled_at
         datetime published_at
         string created_by
@@ -48,6 +48,16 @@ erDiagram
         string tags "JSON array"
         datetime created_at
         datetime updated_at
+    }
+
+    AUDIT_LOGS {
+        string id PK
+        string action "SUBMIT_APPROVAL, APPROVE, REJECT, RESUBMIT, RESCHEDULE, etc."
+        string entity_type "post, media, job"
+        string entity_id
+        string actor
+        string details "JSON object"
+        datetime created_at
     }
 
     POST_VARIANTS {
@@ -68,6 +78,7 @@ erDiagram
         string id PK
         string file_name
         string file_path
+        string storage_key
         string mime_type
         integer file_size_bytes
         integer width
@@ -76,20 +87,30 @@ erDiagram
         string sha256_hash
         string alt_text
         string tags "JSON array"
+        integer usage_count
         datetime created_at
+        datetime updated_at
     }
 
     PUBLISHING_JOBS {
         string id PK
+        string post_id FK
         string post_variant_id FK
-        string status "QUEUED, PROCESSING, SUCCESS, RETRY, FAILED"
+        string platform
+        string account_id FK
+        string timezone
+        string status "QUEUED, PROCESSING, SUCCESS, RETRY, FAILED, CANCELLED"
         string idempotency_key UK
         datetime run_at
+        datetime lease_expires_at
+        datetime next_retry_at
         integer attempts_count
         integer max_attempts
         string locked_by
         datetime locked_at
         string error_message
+        string provider_response
+        string external_post_id
         datetime created_at
         datetime updated_at
     }

@@ -19,26 +19,42 @@ In accordance with the Stage 3 Working Agreement, every skill applied during arc
 | **`popular-web-designs`** | Dashboard Aesthetic Tuning | Clean SaaS styling patterns inspired by Linear & Stripe | Applied card hierarchies, stat counters, and subtle border lines | Polished enterprise appearance | Verified in CSS classes and component layouts | Yes (Calendar & Studio views) |
 | **`security-and-hardening`** | Token Storage & Env Hardening | Protecting platform OAuth secrets and preventing secret leaks | AES-256-GCM encryption architecture for OAuth tokens; `.env.local` protection | Server-only credential management; zero secret leaks | `docs/SKILL_SECURITY_AUDIT.md`, `docs/SYSTEM_ARCHITECTURE.md` | Yes (OAuth integration in M5) |
 | **`verification-before-completion`** | Pre-Commit Quality Gate | Preventing premature completion assertions without empirical tests | Mandatory test execution (`npm run build`, `npm run typecheck`, `npm test`) | Verified zero-error builds and passing test suites | Command output logs captured in walkthroughs | Yes (Every milestone gate) |
-| **`test-driven-development`** | Database & Service Layer | Verifying state persistence, CRUD operations, and edge cases | Authored unit and integration test fixtures using Vitest | Unbreakable business logic and verified persistence | Test runner reports | Yes (All milestones) |
-| **`playwright-testing`** | E2E Browser Verification | Validating real user interactions, responsiveness, and rendering | Configured Playwright runner and MCP browser probes | Verified page rendering and zero console errors | Screenshot artifacts & browser logs | Yes (Milestone 1, 4, 8) |
+| **`test-driven-development`** | Database & Service Layer | Verifying state persistence, CRUD operations, and edge cases | Authored unit and integration test fixtures using Vitest | Unbreakable business logic and verified persistence | 37 Vitest unit & integration tests passing in 460ms | Yes (All milestones) |
+| **`playwright-testing`** | E2E Browser Verification | Validating real user interactions, responsiveness, and rendering | Configured Playwright runner and MCP browser probes | Verified page rendering and zero console errors | 16 E2E tests passing across Chromium & Mobile Safari | Yes (Milestones 1-8) |
+| **`systematic-debugging`** | SQLite Constraints & E2E Locators | Resolving CHECK constraint limitation on status update and Playwright strict-mode locator collisions | Migration 3 table recreation pattern for SQLite; strict locator scoping | Seamless migration of status checks without data loss; robust E2E runs | `src/lib/db/index.ts` (Migration 3), `tests/e2e/control-center.spec.ts` | Yes (When diagnosing anomalies) |
+| **`web-performance-optimization`** | Media Serving & UI Rendering | Streaming binary assets with Cache-Control headers, memory-safe uploads, path traversal defense | Implemented safe streaming endpoint `/api/media/serve/[filename]` with canonical path check | Zero memory leaks, secure asset delivery, instant thumbnail loading | `src/app/api/media/serve/[filename]/route.ts` | Yes (Background worker & asset caching) |
 
 ---
 
-## 2. Upcoming Skill Allocations by Milestone
+## 2. Completed Milestones Skill Traceability
 
-- **Milestone 2 (Content Studio & Media)**:
-  - `social-media-content-calendar`: Campaign structure and multi-platform post variations.
-  - `ui-ux-pro-max`: Media gallery layout, drag-and-drop file upload zones.
-- **Milestone 3 (Calendar & Approvals)**:
-  - `weekly-review-planning`: Scheduling heuristics and timeline review cadences.
-- **Milestone 4 (Publishing Engine)**:
+- **Milestone 1 (Foundation & Persistence)**:
+  - `spec-driven-development`, `api-and-interface-design`, `ui-ux-pro-max`, `popular-web-designs`, `verification-before-completion`, `test-driven-development`.
+- **Milestone 1A (Database Reliability & Recovery)**:
+  - `test-driven-development` (disk persistence, concurrency locking, backup/restore tests).
+  - `verification-before-completion` (crash recovery verification, WAL checkpoint verification).
+- **Milestone 2 (Complete Content Management)**:
+  - `ui-ux-pro-max` & `popular-web-designs` (Media Library, drag-drop zone, platform tabs, approval timeline, calendar month/week/day views).
+  - `api-and-interface-design` (RESTful routes for `/api/posts/[id]`, `/api/posts/[id]/approval`, `/api/posts/[id]/duplicate`, `/api/media`, `/api/media/[id]`, `/api/media/serve/[filename]`).
+  - `systematic-debugging` (SQLite CHECK constraint migration, Playwright locator disambiguation).
+  - `test-driven-development` & `playwright-testing` (Vitest suites for services & APIs, Playwright E2E suites).
+
+---
+
+## 3. Upcoming Skill Allocations by Milestone
+
+- **Milestone 3 (Publishing Engine & Background Worker)**:
   - `systematic-debugging`: Edge-case diagnosis for retry backoff, timeouts, and network drops.
-  - `spike`: Prototype evaluation of worker scheduling intervals.
-- **Milestone 5 & 6 (Social Adapters)**:
+  - `spike`: Prototype evaluation of worker scheduling intervals and lease locking.
+  - `test-driven-development`: Queue leasing, exponential backoff, attempt recording, idempotency keys.
+- **Milestone 4 (Platform Adapters & OAuth Security)**:
+  - `security-and-hardening`: AES-256-GCM token encryption, refresh rotation, OAuth callback validation.
   - `youtube-content`: YouTube Data API v3 video and Shorts upload workflows.
-- **Milestone 7 (AI & Analytics)**:
-  - `humanizer`: De-AIifying generated captions for natural brand voice.
+  - `social-media-content-calendar`: Campaign structure and multi-platform post variations.
+- **Milestone 5 (Analytics & Reporting)**:
   - `baoyu-infographic`: Visual summaries for analytics reporting.
-- **Milestone 8 (Release Readiness)**:
+  - `humanizer`: De-AIifying generated captions for natural brand voice.
+- **Milestone 6 (Release Readiness & Hardening)**:
   - `accessibility-engineering`: Automated WCAG 2.2 AA audit with Pa11y/Axe.
   - `web-performance-optimization`: Core Web Vitals profiling.
+

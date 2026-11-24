@@ -24,45 +24,19 @@ flowchart LR
 
 ## 2. Milestone Breakdown & Acceptance Criteria
 
-### Milestone 1 — Application Foundation & Resilient Dashboard (CURRENT EXECUTION)
+### Milestone 1 — Application Foundation & Resilient Dashboard [COMPLETED & COMMITTED: `7d0d624`]
 - **Objective**: Deliver a rock-solid, production-ready local application foundation that starts reliably, loads instantly, gracefully handles offline services, and presents real backend state.
-- **Key Deliverables**:
-  1. Embedded SQLite database initialization with WAL mode (`src/lib/db/index.ts`).
-  2. Health & readiness API endpoint (`/api/health`).
-  3. Decomposed, modular React 19 UI components replacing the monolithic placeholder code in `page.tsx`.
-  4. Real system telemetry in Dashboard: database connectivity, local media directory size, scheduled jobs count, account status.
-  5. Vitest unit & integration test runner installed and configured.
-- **Acceptance Criteria**:
-  - `npm run build` succeeds with zero errors.
-  - `npm run typecheck` passes with zero errors.
-  - `npm test` runs automated test suite and passes.
-  - Application binds to `127.0.0.1:3000` and displays responsive dashboard across desktop (1440px) and mobile (375px).
-  - Offline Hermes gateway does not crash or freeze the UI.
+- **Status**: **100% COMPLETED** (Embedded Node.js native SQLite in WAL mode, 7 relational tables, health telemetry, modular UI shell, Vitest test suite).
 
-### Milestone 2 — Persistent Content Management & Media Library
-- **Objective**: Implement complete CRUD operations for social posts, multi-platform variants, draft autosaving, and local media uploads.
-- **Key Deliverables**:
-  1. `PostService` & `MediaService` domain layers.
-  2. REST API endpoints: `GET/POST /api/posts`, `GET/PUT/DELETE /api/posts/[id]`, `POST /api/media`.
-  3. Interactive `PostComposer` component with live character counters, hashtag helpers, and platform switcher.
-  4. Local media upload pipeline storing files in `data/uploads/` with metadata extraction (dimensions, mime, size, SHA-256).
-- **Acceptance Criteria**:
-  - Data survives full server reboot and process kill.
-  - Integration tests verify draft creation, update, duplicate, and deletion.
-  - Input validation blocks posts exceeding platform limits (e.g. > 280 chars for X without thread).
+### Milestone 1A — Database Reliability & Recovery Closeout [COMPLETED & COMMITTED: `872a7c9`]
+- **Objective**: Pin Node.js runtime (`>=22.5.0`), add real disk persistence and restart tests in temp directories, multi-process concurrency failure tests, online hot backup (`VACUUM INTO`), safe recovery script with WAL/SHM purge, and committed Playwright E2E test suite.
+- **Status**: **100% COMPLETED** (`docs/MILESTONE_1A_RELIABILITY_REPORT.md`).
 
-### Milestone 3 — Calendar Grid & Multi-Stage Approval Workflow
-- **Objective**: Provide temporal visibility into content schedules and governance workflows.
-- **Key Deliverables**:
-  1. `PublishingCalendar` component featuring Monthly, Weekly, and Agenda views.
-  2. Time zone aware scheduler modal with conflict detection (< 30 min buffer warnings).
-  3. Approval state machine: `DRAFT` -> `PENDING_APPROVAL` -> `APPROVED` | `REJECTED`.
-  4. Rejection feedback notes and immutable audit trail.
-- **Acceptance Criteria**:
-  - Drag-and-drop or modal date changes immediately persist in the database.
-  - Reviewer approval grants scheduled execution status; rejection returns post to draft with attached feedback.
+### Milestone 2 — Complete Content Management [COMPLETED & VERIFIED]
+- **Objective**: Complete CRUD operations for social posts, multi-platform tabs (master caption vs platform overrides), media library with magic byte verification, safe binary serving, platform compliance validation rules, multi-stage approval workflow with mandatory rejection feedback, and full month/week/day publishing calendar with reschedule guards.
+- **Status**: **100% COMPLETED & VERIFIED** (20-point acceptance test matrix passing; 37 Vitest tests passing; 16 Playwright E2E tests passing; `docs/MILESTONE_2_IMPLEMENTATION_REPORT.md`).
 
-### Milestone 4 — Industrial Publishing Engine & Worker
+### Milestone 3 — Industrial Publishing Engine & Worker [NEXT IN EXECUTION]
 - **Objective**: Build an atomic, idempotent background job worker that leases, executes, and retries publishing tasks.
 - **Key Deliverables**:
   1. `PublishEngine` background runner with atomic SQLite row leases (`locked_by`, `locked_at`).

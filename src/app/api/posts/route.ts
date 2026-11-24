@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
       platforms: Array.isArray(platforms) ? (platforms as SocialPlatform[]) : undefined,
       scheduledAt: scheduledAt ?? null,
       tags: Array.isArray(tags) ? tags : [],
+      platformVariants: Array.isArray(body.platformVariants) ? body.platformVariants : undefined,
     });
 
     return NextResponse.json({ post }, { status: 201 });

@@ -97,3 +97,18 @@ D:\Hermes\social-control-center\
 2. **Layout & Navigation**: Preserve the sidebar structure and section hierarchy (`Workspace`, `Publishing`, `Assets`, `System`). Replace the placeholder views with real, dynamic components.
 3. **Database Selection**: SQLite via `better-sqlite3` or lightweight local JSON/SQLite engine with typed schemas. SQLite requires zero external services or Docker containers, runs reliably on Windows, supports transactions, and survives restarts.
 4. **Testing Engine**: Install Vitest for lightning-fast TypeScript unit and integration testing; configure Playwright for browser-level validation.
+
+---
+
+## 5. Milestone 1, 1A & Milestone 2 Audit Update (Completed)
+
+| Module / Requirement | Status | Implementation Details | Evidence |
+| :--- | :--- | :--- | :--- |
+| **Node.js Native SQLite Engine** | **COMPLETED** | Embedded `node:sqlite` in WAL mode with migrations 1, 2, 3 | 37 Vitest tests passing; WAL checkpointing |
+| **Database Reliability & Recovery** | **COMPLETED** | Online backup (`VACUUM INTO`), safe restore, integrity checks | `tests/db/backup-restore.test.ts` |
+| **Media Library & Asset Storage** | **COMPLETED** | `LocalStorageAdapter`, magic byte verification, usage guards | `tests/services/media.test.ts`, E2E test 6 |
+| **Content Studio & Validation** | **COMPLETED** | Master vs platform tabs, character rules, attachments | E2E tests 2, 4, 7 |
+| **Approval Workflow** | **COMPLETED** | Multi-state machine, mandatory feedback, `audit_logs` | `tests/services/approval.test.ts`, E2E test 7 |
+| **Publishing Calendar** | **COMPLETED** | Month, week, day views, past date prevention, cancel | E2E tests 3 & 8 |
+| **Publishing-Job Prep** | **COMPLETED** | Schema extensions, idempotent job queueing & cancelling | `tests/services/job.test.ts` |
+

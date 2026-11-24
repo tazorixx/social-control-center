@@ -85,7 +85,7 @@ function applyMigrations(db: DatabaseSync) {
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         master_content TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SCHEDULED', 'PUBLISHED', 'FAILED', 'ARCHIVED')),
+        status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'PUBLISHED', 'FAILED', 'ARCHIVED')),
         scheduled_at TEXT,
         published_at TEXT,
         created_by TEXT NOT NULL DEFAULT 'Owner',
@@ -245,6 +245,38 @@ function applyMigrations(db: DatabaseSync) {
 
     recordMigration(2, "content_management_extensions");
   }
+
+  // Migration 3: Update posts check constraint to include REJECTED and ARCHIVED
+  if (!isApplied(3)) {
+    const tableSqlRow = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'posts'").get() as { sql: string } | undefined;
+    if (tableSqlRow && !tableSqlRow.sql.includes("'REJECTED'")) {
+      db.exec(`
+        PRAGMA foreign_keys = OFF;
+        CREATE TABLE posts_new (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          master_content TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'PUBLISHED', 'FAILED', 'ARCHIVED')),
+          scheduled_at TEXT,
+          published_at TEXT,
+          created_by TEXT NOT NULL DEFAULT 'Owner',
+          approved_by TEXT,
+          approved_at TEXT,
+          rejection_reason TEXT,
+          tags TEXT NOT NULL DEFAULT '[]',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO posts_new SELECT id, title, master_content, status, scheduled_at, published_at, created_by, approved_by, approved_at, rejection_reason, tags, created_at, updated_at FROM posts;
+        DROP TABLE posts;
+        ALTER TABLE posts_new RENAME TO posts;
+        CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status);
+        CREATE INDEX IF NOT EXISTS idx_posts_scheduled_at ON posts(scheduled_at);
+        PRAGMA foreign_keys = ON;
+      `);
+    }
+    recordMigration(3, "update_posts_status_check");
+  }
 }
 
 export function getDb(): DatabaseSync {
@@ -254,8 +286,15 @@ export function getDb(): DatabaseSync {
   return dbInstance;
 }
 
+let transactionDepth = 0;
+
 export function withTransaction<T>(fn: () => T, customDb?: DatabaseSync): T {
   const db = customDb ?? getDb();
+  if (transactionDepth > 0) {
+    return fn();
+  }
+
+  transactionDepth++;
   db.exec("BEGIN IMMEDIATE;");
   try {
     const result = fn();
@@ -268,6 +307,8 @@ export function withTransaction<T>(fn: () => T, customDb?: DatabaseSync): T {
       /* ignore rollback error if aborted */
     }
     throw err;
+  } finally {
+    transactionDepth--;
   }
 }
 

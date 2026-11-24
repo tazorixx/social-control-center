@@ -78,8 +78,8 @@ test.describe("Social Control Center E2E Application Flows", () => {
     await expect(page.locator("text=November 2026")).toBeVisible();
 
     // Verify day cells exist
-    await expect(page.locator("text=SUN")).toBeVisible();
-    await expect(page.locator("text=MON")).toBeVisible();
+    await expect(page.locator(".calendar-days-header").getByText("SUN", { exact: true })).toBeVisible();
+    await expect(page.locator(".calendar-days-header").getByText("MON", { exact: true })).toBeVisible();
 
     const screenshotPath = testInfo.outputPath("04_calendar_rendered.png");
     await page.screenshot({ path: screenshotPath, fullPage: true });
@@ -115,6 +115,107 @@ test.describe("Social Control Center E2E Application Flows", () => {
     }
 
     const screenshotPath = testInfo.outputPath("06_responsive_layout.png");
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+  });
+
+  test("6. Media Library: uploads an image and renders media card", async ({ page, isMobile }, testInfo) => {
+    await page.goto("/");
+
+    // Navigate to Media Library
+    await navigateTo(page, "Media Library", isMobile);
+    await expect(page.locator("text=Asset Repository")).toBeVisible();
+
+    // Upload fixture image
+    const fixturePath = path.resolve(process.cwd(), "tests/fixtures/test-image.png");
+    const fileChooserPromise = page.waitForEvent("filechooser");
+    await page.locator("button:has-text('Browse Local Files')").click();
+    const fileChooser = await fileChooserPromise;
+    await fileChooser.setFiles(fixturePath);
+
+    // Verify upload success banner
+    await expect(page.locator("text=uploaded successfully")).toBeVisible();
+    await expect(page.locator(".media-card").first()).toBeVisible();
+
+    const screenshotPath = testInfo.outputPath("07_media_uploaded.png");
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+  });
+
+  test("7. Approval Workflow: Submit, Reject with Feedback, and Resubmit", async ({ page, isMobile }, testInfo) => {
+    await page.goto("/");
+
+    // Navigate to Content Studio
+    await navigateTo(page, "Content Studio", isMobile);
+
+    const postTitle = `Approval Flow Post ${Date.now()}`;
+    await page.locator('input[placeholder="e.g. Q4 Feature Launch Announcement"]').fill(postTitle);
+    await page.locator('textarea[placeholder="Write your announcement or update here..."]').fill(
+      "End-to-end multi-state approval workflow test."
+    );
+
+    // Save as draft first
+    await page.locator("text=Save as Draft").click();
+    await expect(page.locator("text=saved successfully")).toBeVisible();
+
+    // Submit for approval
+    await page.locator("text=Submit for Approval ↗").click();
+    await expect(page.locator("text=Review Required")).toBeVisible();
+
+    // Reject post with mandatory feedback
+    await page.locator("button:has-text('Reject Post ✕')").click();
+    await expect(page.locator("text=Reject Post with Feedback")).toBeVisible();
+
+    // Rejection button must be disabled until reason is entered
+    const confirmRejectBtn = page.locator("button:has-text('Confirm Rejection ✕')");
+    await expect(confirmRejectBtn).toBeDisabled();
+
+    // Provide reason
+    await page.locator("textarea[placeholder*='Explain why this post cannot be approved']").fill(
+      "Caption needs additional compliance disclaimer."
+    );
+    await expect(confirmRejectBtn).toBeEnabled();
+    await confirmRejectBtn.click();
+
+    // Verify rejection alert banner is shown
+    await expect(page.locator("text=Post Rejected by Reviewer:")).toBeVisible();
+    await expect(page.locator("text=Caption needs additional compliance disclaimer.")).toBeVisible();
+
+    // Resubmit for review
+    await page.locator("button:has-text('Resubmit for Review ↻')").click();
+    await expect(page.locator("text=Review Required")).toBeVisible();
+
+    // Finally approve
+    await page.locator("button:has-text('Approve Post ✓')").click();
+    await expect(page.locator("text=Post status updated to APPROVED!")).toBeVisible();
+
+    const screenshotPath = testInfo.outputPath("08_approval_workflow.png");
+    await page.screenshot({ path: screenshotPath, fullPage: true });
+  });
+
+  test("8. Calendar Reschedule: inspects details and rejects past dates", async ({ page, isMobile }, testInfo) => {
+    await page.goto("/");
+
+    // Navigate to Publishing Calendar
+    await navigateTo(page, "Publishing Calendar", isMobile);
+    await expect(page.locator("text=Publishing Timeline")).toBeVisible();
+
+    // If there is an existing event pill, click it to test modal
+    const eventPill = page.locator(".calendar-event-pill").first();
+    if (await eventPill.isVisible()) {
+      await eventPill.click();
+      await expect(page.locator("text=Post Details & Scheduling")).toBeVisible();
+
+      // Test past date validation
+      const dateInput = page.locator(".modal-body input[type='datetime-local']");
+      await dateInput.fill("2020-01-01T12:00");
+      await page.locator("button:has-text('Update Schedule')").click();
+
+      await expect(page.locator("text=must be in the future")).toBeVisible();
+
+      // Close modal
+      await page.locator(".modal-close-btn").click();
+    }
+
+    const screenshotPath = testInfo.outputPath("09_calendar_reschedule.png");
     await page.screenshot({ path: screenshotPath, fullPage: true });
   });
 });

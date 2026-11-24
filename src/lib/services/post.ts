@@ -5,6 +5,7 @@ export type PostStatus =
   | "DRAFT"
   | "PENDING_APPROVAL"
   | "APPROVED"
+  | "REJECTED"
   | "SCHEDULED"
   | "PUBLISHED"
   | "FAILED"
