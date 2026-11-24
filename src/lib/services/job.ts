@@ -1,24 +1,30 @@
 import { getDb, withTransaction } from "@/lib/db";
 import { randomUUID } from "node:crypto";
-import { PostVariantRecord } from "@/lib/services/post";
+import { PostVariantRecord, SocialPlatform } from "@/lib/services/post";
+import { JobStatus, JobPayloadSnapshot } from "@/worker/types";
 
 export interface PublishingJobRecord {
   id: string;
   post_id: string;
   post_variant_id: string;
-  platform: string;
+  platform: SocialPlatform;
   account_id: string | null;
-  status: "QUEUED" | "PROCESSING" | "SUCCESS" | "RETRY" | "FAILED" | "CANCELLED";
+  status: JobStatus;
   idempotency_key: string;
   run_at: string;
   timezone: string;
+  payload: string;
   attempts_count: number;
   max_attempts: number;
-  next_retry_at: string | null;
-  locked_by: string | null;
-  locked_at: string | null;
+  lease_owner: string | null;
+  lease_token: number;
   lease_expires_at: string | null;
-  last_error: string | null;
+  heartbeat_at: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  next_retry_at: string | null;
+  last_error_code: string | null;
+  last_error_message: string | null;
   provider_response: string | null;
   external_post_id: string | null;
   created_at: string;
@@ -42,30 +48,52 @@ export class JobService {
         const existing = db.prepare("SELECT id FROM publishing_jobs WHERE idempotency_key = ?").get(idempotencyKey);
         if (existing) continue;
 
+        let mediaIds: string[] = [];
+        try {
+          mediaIds = JSON.parse(variant.media_ids || "[]");
+        } catch {
+          mediaIds = [];
+        }
+
+        const snapshot: JobPayloadSnapshot = {
+          platform: variant.platform,
+          accountId: variant.account_id,
+          caption: variant.customized_content,
+          mediaIds,
+          scheduledAt,
+          version: 1,
+        };
+        const payloadJson = JSON.stringify(snapshot);
+
         db.prepare(`
           INSERT INTO publishing_jobs (
-            id, post_id, post_variant_id, platform, status, idempotency_key,
-            run_at, timezone, attempts_count, max_attempts, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?, 0, 3, ?, ?)
-        `).run(jobId, postId, variant.id, variant.platform, idempotencyKey, scheduledAt, timezone, now, now);
+            id, post_id, post_variant_id, platform, account_id, status, idempotency_key,
+            run_at, timezone, payload, attempts_count, max_attempts, lease_token, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?, 0, 3, 0, ?, ?)
+        `).run(jobId, postId, variant.id, variant.platform, variant.account_id, idempotencyKey, scheduledAt, timezone, payloadJson, now, now);
 
         createdJobs.push({
           id: jobId,
           post_id: postId,
           post_variant_id: variant.id,
           platform: variant.platform,
-          account_id: null,
+          account_id: variant.account_id,
           status: "QUEUED",
           idempotency_key: idempotencyKey,
           run_at: scheduledAt,
           timezone,
+          payload: payloadJson,
           attempts_count: 0,
           max_attempts: 3,
-          next_retry_at: null,
-          locked_by: null,
-          locked_at: null,
+          lease_owner: null,
+          lease_token: 0,
           lease_expires_at: null,
-          last_error: null,
+          heartbeat_at: null,
+          started_at: null,
+          finished_at: null,
+          next_retry_at: null,
+          last_error_code: null,
+          last_error_message: null,
           provider_response: null,
           external_post_id: null,
           created_at: now,
@@ -79,29 +107,35 @@ export class JobService {
   static rescheduleJobsForPost(postId: string, newScheduledAt: string): void {
     const db = getDb();
     withTransaction(() => {
-      // Cancel previous queued jobs
-      db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status = 'QUEUED'").run(postId);
-      // Create new queued jobs
+      // Cancel previous queued or retry-wait jobs
+      db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status IN ('QUEUED', 'RETRY_WAIT')").run(postId);
+      // Create new queued jobs with updated schedule and snapshots
       this.createJobsForPost(postId, newScheduledAt);
     }, db);
   }
 
   static cancelJobsForPost(postId: string): void {
     const db = getDb();
-    db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status = 'QUEUED'").run(postId);
+    db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status IN ('QUEUED', 'RETRY_WAIT')").run(postId);
   }
 
-  static listJobs(filters?: { status?: string; platform?: string }): PublishingJobRecord[] {
+  static getJobById(id: string): PublishingJobRecord | null {
+    const db = getDb();
+    const row = db.prepare("SELECT * FROM publishing_jobs WHERE id = ?").get(id) as unknown as PublishingJobRecord | undefined;
+    return row ?? null;
+  }
+
+  static listJobs(filters?: { status?: string; platform?: string; limit?: number }): PublishingJobRecord[] {
     const db = getDb();
     let query = "SELECT * FROM publishing_jobs";
     const conditions: string[] = [];
     const params: any[] = [];
 
-    if (filters?.status) {
+    if (filters?.status && filters.status !== "ALL") {
       conditions.push("status = ?");
       params.push(filters.status);
     }
-    if (filters?.platform) {
+    if (filters?.platform && filters.platform !== "ALL") {
       conditions.push("platform = ?");
       params.push(filters.platform);
     }
@@ -109,8 +143,160 @@ export class JobService {
     if (conditions.length > 0) {
       query += ` WHERE ${conditions.join(" AND ")}`;
     }
-    query += " ORDER BY run_at ASC";
+    query += " ORDER BY run_at DESC";
+
+    if (filters?.limit) {
+      query += ` LIMIT ${filters.limit}`;
+    }
 
     return db.prepare(query).all(...params) as unknown as PublishingJobRecord[];
+  }
+
+  static retryJob(jobId: string): PublishingJobRecord {
+    const db = getDb();
+    const existing = this.getJobById(jobId);
+    if (!existing) {
+      throw new Error(`Job with id "${jobId}" not found.`);
+    }
+
+    if (
+      existing.status !== "NEEDS_ATTENTION" &&
+      existing.status !== "PERMANENTLY_FAILED" &&
+      existing.status !== "RETRY_WAIT"
+    ) {
+      throw new Error(`Job "${jobId}" is in status "${existing.status}" and cannot be manually retried.`);
+    }
+
+    return withTransaction(() => {
+      const now = new Date().toISOString();
+      db.prepare(`
+        UPDATE publishing_jobs
+        SET status = 'QUEUED',
+            run_at = ?,
+            lease_owner = NULL,
+            lease_expires_at = NULL,
+            next_retry_at = NULL,
+            attempts_count = 0,
+            last_error_code = NULL,
+            last_error_message = NULL,
+            updated_at = ?
+        WHERE id = ?
+      `).run(now, now, jobId);
+
+      return this.getJobById(jobId)!;
+    }, db);
+  }
+
+  static cancelJob(jobId: string): PublishingJobRecord {
+    const db = getDb();
+    const existing = this.getJobById(jobId);
+    if (!existing) {
+      throw new Error(`Job with id "${jobId}" not found.`);
+    }
+
+    if (existing.status !== "QUEUED" && existing.status !== "RETRY_WAIT") {
+      throw new Error(`Job "${jobId}" is in status "${existing.status}" and cannot be cancelled.`);
+    }
+
+    return withTransaction(() => {
+      const now = new Date().toISOString();
+      db.prepare(`
+        UPDATE publishing_jobs
+        SET status = 'CANCELLED',
+            lease_owner = NULL,
+            lease_expires_at = NULL,
+            updated_at = ?
+        WHERE id = ?
+      `).run(now, jobId);
+
+      return this.getJobById(jobId)!;
+    }, db);
+  }
+
+  static reconcileJob(
+    jobId: string,
+    action: "CONFIRM_SUCCEEDED" | "FORCE_RETRY",
+    externalPostId?: string
+  ): PublishingJobRecord {
+    const db = getDb();
+    const existing = this.getJobById(jobId);
+    if (!existing) {
+      throw new Error(`Job with id "${jobId}" not found.`);
+    }
+
+    if (existing.status !== "OUTCOME_UNKNOWN") {
+      throw new Error(`Job "${jobId}" is not in OUTCOME_UNKNOWN status (current status: "${existing.status}").`);
+    }
+
+    return withTransaction(() => {
+      const now = new Date().toISOString();
+      if (action === "CONFIRM_SUCCEEDED") {
+        const extId = externalPostId || `manual-reconciled-${randomUUID().slice(0, 8)}`;
+        db.prepare(`
+          UPDATE publishing_jobs
+          SET status = 'SUCCEEDED',
+              external_post_id = ?,
+              provider_response = '{"reconciled":true,"manual":true}',
+              finished_at = ?,
+              lease_expires_at = NULL,
+              updated_at = ?
+          WHERE id = ?
+        `).run(extId, now, now, jobId);
+
+        // Update variant
+        db.prepare(`
+          UPDATE post_variants
+          SET external_post_id = ?, updated_at = ?
+          WHERE id = ?
+        `).run(extId, now, existing.post_variant_id);
+      } else {
+        db.prepare(`
+          UPDATE publishing_jobs
+          SET status = 'QUEUED',
+              run_at = ?,
+              lease_owner = NULL,
+              lease_expires_at = NULL,
+              next_retry_at = NULL,
+              last_error_code = NULL,
+              updated_at = ?
+          WHERE id = ?
+        `).run(now, now, jobId);
+      }
+
+      return this.getJobById(jobId)!;
+    }, db);
+  }
+
+  static getJobAttempts(jobId: string): any[] {
+    const db = getDb();
+    return db.prepare(`
+      SELECT * FROM publishing_attempts WHERE job_id = ? ORDER BY attempt_number ASC
+    `).all(jobId);
+  }
+
+  static getJobSummaryStats() {
+    const db = getDb();
+    const rows = db.prepare(`
+      SELECT status, count(*) as count FROM publishing_jobs GROUP BY status
+    `).all() as Array<{ status: JobStatus; count: number | bigint }>;
+
+    const counts: Record<string, number> = {
+      QUEUED: 0,
+      PROCESSING: 0,
+      SUCCEEDED: 0,
+      RETRY_WAIT: 0,
+      NEEDS_ATTENTION: 0,
+      PERMANENTLY_FAILED: 0,
+      CANCELLED: 0,
+      OUTCOME_UNKNOWN: 0,
+      total: 0,
+    };
+
+    for (const r of rows) {
+      counts[r.status] = Number(r.count);
+      counts.total += Number(r.count);
+    }
+
+    return counts;
   }
 }

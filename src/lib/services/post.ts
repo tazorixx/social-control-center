@@ -1,5 +1,6 @@
 import { getDb, withTransaction } from "@/lib/db";
 import { randomUUID } from "node:crypto";
+import { JobService } from "@/lib/services/job";
 
 export type PostStatus =
   | "DRAFT"
@@ -8,6 +9,7 @@ export type PostStatus =
   | "REJECTED"
   | "SCHEDULED"
   | "PUBLISHED"
+  | "PARTIALLY_PUBLISHED"
   | "FAILED"
   | "ARCHIVED";
 export type SocialPlatform = "x" | "instagram" | "facebook" | "youtube" | "linkedin";
@@ -174,16 +176,11 @@ export class PostService {
           created_at: now,
           updated_at: now,
         });
+      }
 
-        // If scheduled, also queue a publishing job
-        if (status === "SCHEDULED" && input.scheduledAt) {
-          const jobId = randomUUID();
-          const idempotencyKey = `job-${id}-${platform}-${input.scheduledAt}`;
-          db.prepare(`
-            INSERT INTO publishing_jobs (id, post_id, post_variant_id, platform, status, idempotency_key, run_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?)
-          `).run(jobId, id, variantId, platform, idempotencyKey, input.scheduledAt, now, now);
-        }
+      // If scheduled, queue publishing jobs with snapshot payloads
+      if (status === "SCHEDULED" && input.scheduledAt) {
+        JobService.createJobsForPost(id, input.scheduledAt);
       }
 
       return {
@@ -252,22 +249,9 @@ export class PostService {
 
       // If scheduled time was changed or post is cancelled/rescheduled, adjust publishing jobs
       if (newStatus === "SCHEDULED" && newScheduledAt) {
-        // Cancel old queued jobs
-        db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status = 'QUEUED'").run(id);
-
-        // Fetch current variants
-        const currentVariants = db.prepare("SELECT * FROM post_variants WHERE post_id = ?").all(id) as unknown as PostVariantRecord[];
-        for (const variant of currentVariants) {
-          const jobId = randomUUID();
-          const idempotencyKey = `job-${id}-${variant.platform}-${newScheduledAt}`;
-          db.prepare(`
-            INSERT INTO publishing_jobs (id, post_id, post_variant_id, platform, status, idempotency_key, run_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'QUEUED', ?, ?, ?, ?)
-          `).run(jobId, id, variant.id, variant.platform, idempotencyKey, newScheduledAt, now, now);
-        }
+        JobService.rescheduleJobsForPost(id, newScheduledAt);
       } else if (newStatus !== "SCHEDULED") {
-        // Cancel queued jobs if post is no longer scheduled
-        db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status = 'QUEUED'").run(id);
+        JobService.cancelJobsForPost(id);
       }
 
       return this.getPostById(id)!;
