@@ -277,6 +277,127 @@ function applyMigrations(db: DatabaseSync) {
     }
     recordMigration(3, "update_posts_status_check");
   }
+
+  // Migration 4: Publishing Engine Schema, Fencing Tokens, Worker Heartbeats & Partial Success
+  if (!isApplied(4)) {
+    db.exec("PRAGMA foreign_keys = OFF;");
+
+    // 1. Upgrade posts table check constraint to include PARTIALLY_PUBLISHED
+    const postsSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'posts'").get() as any)?.sql ?? "";
+    if (!postsSql.includes("'PARTIALLY_PUBLISHED'")) {
+      db.exec(`
+        CREATE TABLE posts_v4 (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          master_content TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'SCHEDULED', 'PUBLISHED', 'PARTIALLY_PUBLISHED', 'FAILED', 'ARCHIVED')),
+          scheduled_at TEXT,
+          published_at TEXT,
+          created_by TEXT NOT NULL DEFAULT 'Owner',
+          approved_by TEXT,
+          approved_at TEXT,
+          rejection_reason TEXT,
+          tags TEXT NOT NULL DEFAULT '[]',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO posts_v4 SELECT id, title, master_content, status, scheduled_at, published_at, created_by, approved_by, approved_at, rejection_reason, tags, created_at, updated_at FROM posts;
+        DROP TABLE posts;
+        ALTER TABLE posts_v4 RENAME TO posts;
+        CREATE INDEX IF NOT EXISTS idx_posts_status ON posts(status);
+        CREATE INDEX IF NOT EXISTS idx_posts_scheduled_at ON posts(scheduled_at);
+      `);
+    }
+
+    // 2. Recreate publishing_jobs with 8 canonical statuses and fencing token columns
+    const jobsSql = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'publishing_jobs'").get() as any)?.sql ?? "";
+    if (!jobsSql.includes("'SUCCEEDED'")) {
+      db.exec(`
+        CREATE TABLE publishing_jobs_v4 (
+          id TEXT PRIMARY KEY,
+          post_id TEXT REFERENCES posts(id) ON DELETE CASCADE,
+          post_variant_id TEXT NOT NULL REFERENCES post_variants(id) ON DELETE CASCADE,
+          platform TEXT,
+          account_id TEXT REFERENCES social_accounts(id) ON DELETE SET NULL,
+          status TEXT NOT NULL DEFAULT 'QUEUED' CHECK(status IN ('QUEUED', 'PROCESSING', 'SUCCEEDED', 'RETRY_WAIT', 'NEEDS_ATTENTION', 'PERMANENTLY_FAILED', 'CANCELLED', 'OUTCOME_UNKNOWN')),
+          idempotency_key TEXT NOT NULL UNIQUE,
+          run_at TEXT NOT NULL,
+          timezone TEXT NOT NULL DEFAULT 'UTC',
+          payload TEXT NOT NULL DEFAULT '{}',
+          attempts_count INTEGER NOT NULL DEFAULT 0,
+          max_attempts INTEGER NOT NULL DEFAULT 3,
+          lease_owner TEXT,
+          lease_token INTEGER NOT NULL DEFAULT 0,
+          lease_expires_at TEXT,
+          heartbeat_at TEXT,
+          started_at TEXT,
+          finished_at TEXT,
+          next_retry_at TEXT,
+          last_error_code TEXT,
+          last_error_message TEXT,
+          provider_response TEXT,
+          external_post_id TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        INSERT INTO publishing_jobs_v4 (
+          id, post_id, post_variant_id, platform, account_id, status, idempotency_key,
+          run_at, timezone, attempts_count, max_attempts, lease_owner, lease_expires_at,
+          next_retry_at, last_error_message, provider_response, external_post_id, created_at, updated_at
+        )
+        SELECT
+          id, post_id, post_variant_id, COALESCE(platform, 'x'), account_id,
+          CASE status
+            WHEN 'SUCCESS' THEN 'SUCCEEDED'
+            WHEN 'RETRY' THEN 'RETRY_WAIT'
+            WHEN 'FAILED' THEN 'PERMANENTLY_FAILED'
+            ELSE status
+          END,
+          idempotency_key, run_at, COALESCE(timezone, 'UTC'), attempts_count, max_attempts,
+          locked_by, lease_expires_at, next_retry_at, error_message, provider_response,
+          external_post_id, created_at, updated_at
+        FROM publishing_jobs;
+
+        DROP TABLE publishing_jobs;
+        ALTER TABLE publishing_jobs_v4 RENAME TO publishing_jobs;
+      `);
+    }
+
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_publishing_jobs_post ON publishing_jobs(post_id);
+      CREATE INDEX IF NOT EXISTS idx_publishing_jobs_claimable ON publishing_jobs(status, run_at, lease_expires_at);
+      CREATE INDEX IF NOT EXISTS idx_publishing_jobs_key ON publishing_jobs(idempotency_key);
+    `);
+
+    // 3. Update publishing_attempts with error_code and error_message
+    const attemptCols = db.prepare("PRAGMA table_info(publishing_attempts)").all() as Array<{ name: string }>;
+    const attemptColNames = new Set(attemptCols.map((c) => c.name));
+    if (!attemptColNames.has("error_code")) {
+      db.exec("ALTER TABLE publishing_attempts ADD COLUMN error_code TEXT;");
+    }
+    if (!attemptColNames.has("error_message")) {
+      db.exec("ALTER TABLE publishing_attempts ADD COLUMN error_message TEXT;");
+    }
+
+    // 4. Create worker_heartbeats table
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS worker_heartbeats (
+        worker_id TEXT PRIMARY KEY,
+        hostname TEXT NOT NULL,
+        pid INTEGER NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('STARTING', 'HEALTHY', 'STALE', 'STOPPED', 'ERROR')),
+        active_jobs_count INTEGER NOT NULL DEFAULT 0,
+        started_at TEXT NOT NULL,
+        last_heartbeat_at TEXT NOT NULL,
+        metadata TEXT NOT NULL DEFAULT '{}'
+      );
+      CREATE INDEX IF NOT EXISTS idx_worker_heartbeats_status ON worker_heartbeats(status, last_heartbeat_at);
+    `);
+
+    db.exec("PRAGMA foreign_keys = ON;");
+    recordMigration(4, "publishing_engine_v4");
+  }
 }
 
 export function getDb(): DatabaseSync {
@@ -426,7 +547,28 @@ export function getDatabaseMetrics(customDb?: DatabaseSync) {
     pendingJobsCount: Number(
       (
         db
-          .prepare("SELECT count(*) as count FROM publishing_jobs WHERE status IN ('QUEUED', 'RETRY')")
+          .prepare("SELECT count(*) as count FROM publishing_jobs WHERE status IN ('QUEUED', 'RETRY_WAIT')")
+          .get() as any
+      )?.count ?? 0
+    ),
+    processingJobsCount: Number(
+      (db.prepare("SELECT count(*) as count FROM publishing_jobs WHERE status = 'PROCESSING'").get() as any)?.count ?? 0
+    ),
+    succeededJobsCount: Number(
+      (db.prepare("SELECT count(*) as count FROM publishing_jobs WHERE status = 'SUCCEEDED'").get() as any)?.count ?? 0
+    ),
+    failedJobsCount: Number(
+      (db.prepare("SELECT count(*) as count FROM publishing_jobs WHERE status = 'PERMANENTLY_FAILED'").get() as any)?.count ?? 0
+    ),
+    needsAttentionJobsCount: Number(
+      (db.prepare("SELECT count(*) as count FROM publishing_jobs WHERE status = 'NEEDS_ATTENTION'").get() as any)?.count ?? 0
+    ),
+    activeWorkersCount: Number(
+      (
+        db
+          .prepare(
+            "SELECT count(*) as count FROM worker_heartbeats WHERE status = 'HEALTHY' AND last_heartbeat_at >= datetime('now', '-30 seconds')"
+          )
           .get() as any
       )?.count ?? 0
     ),

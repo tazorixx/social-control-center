@@ -87,4 +87,67 @@ describe("Embedded SQLite Database", () => {
       `).run(now, now, now);
     }).toThrow();
   });
+
+  it("should support Migration 4 publishing_jobs lifecycle statuses and fencing tokens", () => {
+    const now = new Date().toISOString();
+    const statuses = [
+      "QUEUED",
+      "PROCESSING",
+      "SUCCEEDED",
+      "RETRY_WAIT",
+      "NEEDS_ATTENTION",
+      "PERMANENTLY_FAILED",
+      "CANCELLED",
+      "OUTCOME_UNKNOWN",
+    ];
+
+    db.prepare(`
+      INSERT INTO posts (id, title, master_content, status, created_at, updated_at)
+      VALUES ('post-m4', 'M4 Test', 'Content', 'PARTIALLY_PUBLISHED', ?, ?)
+    `).run(now, now);
+
+    db.prepare(`
+      INSERT INTO post_variants (id, post_id, platform, customized_content, created_at, updated_at)
+      VALUES ('var-m4', 'post-m4', 'x', 'Content', ?, ?)
+    `).run(now, now);
+
+    for (let i = 0; i < statuses.length; i++) {
+      const status = statuses[i];
+      const jobId = `job-m4-${i}`;
+      db.prepare(`
+        INSERT INTO publishing_jobs (
+          id, post_id, post_variant_id, platform, status, idempotency_key,
+          run_at, payload, lease_owner, lease_token, created_at, updated_at
+        ) VALUES (?, 'post-m4', 'var-m4', 'x', ?, ?, ?, '{"test":true}', 'worker-1', 1, ?, ?)
+      `).run(jobId, status, `key-m4-${i}`, now, now, now);
+
+      const row = db.prepare("SELECT status, lease_token, payload FROM publishing_jobs WHERE id = ?").get(jobId) as any;
+      expect(row.status).toBe(status);
+      expect(row.lease_token).toBe(1);
+      expect(row.payload).toBe('{"test":true}');
+    }
+
+    // Invalid status must throw
+    expect(() => {
+      db.prepare(`
+        INSERT INTO publishing_jobs (id, post_variant_id, status, idempotency_key, run_at, created_at, updated_at)
+        VALUES ('job-invalid', 'var-m4', 'INVALID_STATUS', 'key-inv', ?, ?, ?)
+      `).run(now, now, now);
+    }).toThrow();
+  });
+
+  it("should record and query worker_heartbeats", () => {
+    const now = new Date().toISOString();
+    db.prepare(`
+      INSERT INTO worker_heartbeats (worker_id, hostname, pid, status, active_jobs_count, started_at, last_heartbeat_at)
+      VALUES ('worker-test-1', 'localhost', 1234, 'HEALTHY', 2, ?, ?)
+    `).run(now, now);
+
+    const hb = db.prepare("SELECT * FROM worker_heartbeats WHERE worker_id = 'worker-test-1'").get() as any;
+    expect(hb).toBeDefined();
+    expect(hb.status).toBe("HEALTHY");
+    expect(hb.pid).toBe(1234);
+    expect(hb.active_jobs_count).toBe(2);
+  });
 });
+
