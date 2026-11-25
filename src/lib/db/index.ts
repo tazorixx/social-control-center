@@ -586,6 +586,104 @@ function applyMigrations(db: DatabaseSync) {
 
     recordMigration(6, "growth_intelligence_v6");
   }
+
+  // Migration 7: Hermes-Powered Automated Social Video Production Studio
+  if (!isApplied(7)) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS brand_profiles (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL,
+        website TEXT,
+        industry TEXT NOT NULL,
+        target_audience TEXT NOT NULL,
+        brand_voice TEXT NOT NULL,
+        primary_color TEXT NOT NULL DEFAULT '#0f172a',
+        secondary_color TEXT NOT NULL DEFAULT '#38bdf8',
+        accent_color TEXT NOT NULL DEFAULT '#f59e0b',
+        logo_url TEXT,
+        typography TEXT NOT NULL DEFAULT 'Inter, system-ui, sans-serif',
+        preferred_direction TEXT NOT NULL DEFAULT 'kinetic-camera-world',
+        forbidden_claims TEXT NOT NULL DEFAULT '[]',
+        cta_preferences TEXT NOT NULL DEFAULT 'Learn more via the link in bio.',
+        social_profiles TEXT NOT NULL DEFAULT '{}',
+        approved_media_ids TEXT NOT NULL DEFAULT '[]',
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS video_projects (
+        id TEXT PRIMARY KEY,
+        brand_profile_id TEXT REFERENCES brand_profiles(id) ON DELETE SET NULL,
+        trend_id TEXT,
+        title TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        preset_id TEXT NOT NULL,
+        aspect_ratio TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        fps INTEGER NOT NULL DEFAULT 30,
+        duration_seconds REAL NOT NULL DEFAULT 12,
+        language TEXT NOT NULL DEFAULT 'en',
+        style_direction TEXT NOT NULL,
+        style_approved INTEGER NOT NULL DEFAULT 0,
+        concept_candidates TEXT NOT NULL DEFAULT '[]',
+        selected_concept TEXT NOT NULL DEFAULT '{}',
+        hooks TEXT NOT NULL DEFAULT '[]',
+        selected_hook TEXT NOT NULL,
+        script_text TEXT NOT NULL,
+        storyboard TEXT NOT NULL DEFAULT '[]',
+        html_source TEXT NOT NULL,
+        audio_path TEXT,
+        subtitle_srt TEXT,
+        mp4_path TEXT,
+        thumbnail_path TEXT,
+        quality_report TEXT NOT NULL DEFAULT '{}',
+        research_sources TEXT NOT NULL DEFAULT '[]',
+        ai_usage TEXT NOT NULL DEFAULT '{}',
+        status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'STYLE_PENDING', 'READY_FOR_REVIEW', 'APPROVED', 'REJECTED')),
+        content_studio_post_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS video_jobs (
+        id TEXT PRIMARY KEY,
+        video_project_id TEXT NOT NULL REFERENCES video_projects(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'PENDING' CHECK(status IN ('PENDING', 'RESEARCHING', 'SCRIPTING', 'STORYBOARDING', 'ASSET_PREPARATION', 'RENDERING', 'QUALITY_CHECK', 'READY_FOR_REVIEW', 'APPROVED', 'FAILED', 'CANCELLED')),
+        progress_pct INTEGER NOT NULL DEFAULT 0,
+        attempts_count INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 3,
+        idempotency_key TEXT NOT NULL UNIQUE,
+        locked_by TEXT,
+        error_message TEXT,
+        started_at TEXT,
+        finished_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS ai_usage_ledger (
+        id TEXT PRIMARY KEY,
+        workflow TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        requests_count INTEGER NOT NULL DEFAULT 0,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        estimated_cost_usd REAL NOT NULL DEFAULT 0,
+        cached INTEGER NOT NULL DEFAULT 0,
+        local_ops INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_video_jobs_status ON video_jobs(status, created_at);
+      CREATE INDEX IF NOT EXISTS idx_video_projects_status ON video_projects(status, updated_at);
+    `);
+
+    recordMigration(7, "video_studio_v7");
+  }
 }
 
 export function getDb(): DatabaseSync {

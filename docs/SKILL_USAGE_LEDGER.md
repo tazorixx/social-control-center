@@ -58,6 +58,11 @@ In accordance with the Stage 3 Working Agreement, every skill applied during arc
   - `grounded-citations`: Built provider-independent public research adapters (Google Trends RSS, Reddit Public JSON, HN Algolia, public URL metadata) with strict `"Data unavailable"` honesty and verified vs AI-interpretation separation.
   - `ui-ux-pro-max`: Built `GrowthIntelligenceView` (`src/components/GrowthIntelligenceView.tsx`) with all 12 research/strategy tabs, filters, and "Create Content From This" Trend-to-Content draft conversion.
   - `test-driven-development` & `playwright-testing`: Authored `tests/growth/growth-intelligence.test.ts` and `tests/e2e/growth-intelligence.spec.ts`.
+- **Phase 15 (Hermes-Powered Automated Social Video Production Studio)**:
+  - `bang-motion` (`v1.19.0`, `https://github.com/bangtutorial/bang-motion`, installed in `C:\Users\ASUS\AppData\Local\hermes\skills\bang-motion`): Applied continuous camera-rig motion, kinetic word-split typography, 3 distinct structure fingerprints, `window.OPENER.seek(t)`, and anti-PPT structural rules (`src/lib/video/bang-motion-builder.ts`, `src/lib/video/qa-inspector.ts`).
+  - `humanizer` (`v2.5.1`, `.agents/skills/humanizer/SKILL.md`): Applied natural, non-AI-slop script & hook phrasing in `SocialVideoProducer` (`src/lib/video/producer.ts`).
+  - `playwright-testing` & `test-driven-development`: Implemented deterministic headless Chromium frame capture (`src/lib/video/renderer.ts`) + real MP4 verification (`tests/video/video-studio.test.ts`, `tests/e2e/video-studio.spec.ts`).
+  - `verification-before-completion`: Verified TypeScript, Next.js build, Vitest (including real MP4 FFmpeg render + stream verification), and Playwright E2E gates.
 
 ---
 

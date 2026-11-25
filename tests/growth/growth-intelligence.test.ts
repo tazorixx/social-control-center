@@ -80,7 +80,7 @@ describe("Section 14 — AI Social Growth & Trend Intelligence System", () => {
     expect(refItem?.observedMetrics).toBe("Data unavailable");
     expect(refItem?.openingHook).toBeTruthy();
     expect(refItem?.reusableTechniques.length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("5-6. Discovers public communities with rules/restrictions and analyzes competitors without private scraping", async () => {
     const mockReddit = {

@@ -5,9 +5,10 @@ import type { HermesStatus } from "@/lib/hermes";
 import type { SocialPlatform, PostStatus } from "@/lib/services/post";
 import { PLATFORM_RULES } from "@/lib/validation/platform-rules";
 import { GrowthIntelligenceView } from "@/components/GrowthIntelligenceView";
+import { VideoStudioView } from "@/components/VideoStudioView";
 
 type Message = { role: "user" | "assistant"; content: string; time: string };
-type Section = "Overview" | "AI Assistant" | "AI Growth Intelligence" | "Content Studio" | "Publishing Calendar" | "Publishing Queue" | "Social Accounts" | "Media Library" | "Settings";
+type Section = "Overview" | "AI Assistant" | "AI Growth Intelligence" | "Video Studio" | "Content Studio" | "Publishing Calendar" | "Publishing Queue" | "Social Accounts" | "Media Library" | "Settings";
 type CalendarView = "MONTH" | "WEEK" | "DAY";
 
 interface HealthData {
@@ -122,6 +123,7 @@ const nav: { section: Section; icon: string; group: string }[] = [
   { section: "Overview", icon: "⌂", group: "Workspace" },
   { section: "AI Assistant", icon: "✳", group: "Workspace" },
   { section: "AI Growth Intelligence", icon: "◈", group: "Workspace" },
+  { section: "Video Studio", icon: "▶", group: "Publishing" },
   { section: "Content Studio", icon: "▤", group: "Publishing" },
   { section: "Publishing Calendar", icon: "▦", group: "Publishing" },
   { section: "Publishing Queue", icon: "◷", group: "Publishing" },
@@ -2450,6 +2452,19 @@ export default function Home() {
           <GrowthIntelligenceView
             onDraftCreated={(createdPost) => {
               void refreshPosts();
+              if (createdPost) {
+                loadPostIntoEditor(createdPost);
+              }
+            }}
+          />
+        )}
+
+        {/* SECTION: VIDEO STUDIO */}
+        {active === "Video Studio" && (
+          <VideoStudioView
+            onDraftSentToStudio={(createdPost) => {
+              void refreshPosts();
+              void refreshMedia();
               if (createdPost) {
                 loadPostIntoEditor(createdPost);
               }
