@@ -398,6 +398,54 @@ function applyMigrations(db: DatabaseSync) {
     db.exec("PRAGMA foreign_keys = ON;");
     recordMigration(4, "publishing_engine_v4");
   }
+
+  // Migration 5: OAuth states & extended social_accounts for live platform integration
+  if (!isApplied(5)) {
+    const accountCols = db.prepare("PRAGMA table_info(social_accounts)").all() as Array<{ name: string }>;
+    const accountColNames = new Set(accountCols.map((c) => c.name));
+
+    if (!accountColNames.has("external_account_id")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN external_account_id TEXT;");
+    }
+    if (!accountColNames.has("account_type")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN account_type TEXT;");
+    }
+    if (!accountColNames.has("metadata")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}';");
+    }
+    if (!accountColNames.has("key_version")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN key_version INTEGER NOT NULL DEFAULT 1;");
+    }
+    if (!accountColNames.has("last_verified_at")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN last_verified_at TEXT;");
+    }
+    if (!accountColNames.has("last_error")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN last_error TEXT;");
+    }
+    if (!accountColNames.has("disconnected_at")) {
+      db.exec("ALTER TABLE social_accounts ADD COLUMN disconnected_at TEXT;");
+    }
+
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_social_accounts_platform_ext
+        ON social_accounts(platform, external_account_id);
+
+      CREATE TABLE IF NOT EXISTS oauth_states (
+        state TEXT PRIMARY KEY,
+        platform TEXT NOT NULL,
+        code_verifier TEXT,
+        redirect_uri TEXT NOT NULL,
+        metadata TEXT NOT NULL DEFAULT '{}',
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_oauth_states_expires ON oauth_states(expires_at);
+    `);
+
+    recordMigration(5, "oauth_and_accounts_v5");
+  }
 }
 
 export function getDb(): DatabaseSync {
