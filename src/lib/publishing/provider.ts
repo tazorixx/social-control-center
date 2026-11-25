@@ -46,9 +46,33 @@ export interface PublishingResponse {
   retryAfterSeconds?: number;
 }
 
+export type PublishingMode = "mock" | "live";
+
+export function getPublishingMode(): PublishingMode {
+  const raw = process.env.PUBLISHING_MODE?.trim().toLowerCase();
+  if (!raw || raw === "mock") {
+    return "mock";
+  }
+  if (raw === "live") {
+    return "live";
+  }
+  throw new Error(`Invalid PUBLISHING_MODE "${process.env.PUBLISHING_MODE}". Must be "mock" or "live".`);
+}
+
+export class ProviderConfigurationError extends Error {
+  readonly errorCode: PublishingErrorCode;
+  readonly requiresAttention: boolean = true;
+
+  constructor(message: string, errorCode: PublishingErrorCode = "PERMISSION_DENIED") {
+    super(message);
+    this.name = "ProviderConfigurationError";
+    this.errorCode = errorCode;
+  }
+}
+
 export interface IPublishingProvider {
   readonly platform: SocialPlatform;
   readonly isMock: boolean;
   publish(request: PublishingRequest): Promise<PublishingResponse>;
-  reconcile?(idempotencyKey: string): Promise<PublishingResponse>;
+  reconcile?(idempotencyKey: string, accountId?: string | null): Promise<PublishingResponse>;
 }

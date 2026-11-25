@@ -8,7 +8,7 @@ import { ProviderRegistry } from "@/lib/publishing/provider-registry";
 import {
   PublishingRequest,
   PublishingMediaAttachment,
-  IPublishingProvider,
+  ProviderConfigurationError,
 } from "@/lib/publishing/provider";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
@@ -192,6 +192,28 @@ export class WorkerRunner {
       if (heartbeatTimer) {
         clearInterval(heartbeatTimer);
         heartbeatTimer = null;
+      }
+
+      if (err instanceof ProviderConfigurationError) {
+        console.warn(`[WorkerRunner] Configuration/safety halt for job ${job.id}: ${err.message}`);
+        this.leaseManager.failJob(
+          job.id,
+          job.leaseToken,
+          {
+            success: false,
+            httpStatus: 400,
+            errorCode: err.errorCode,
+            errorMessage: err.message,
+            rawResponse: { configurationError: true },
+            durationMs: 0,
+            isRetryable: false,
+            requiresAttention: true,
+          },
+          "NEEDS_ATTENTION",
+          null,
+          job.attemptsCount
+        );
+        return;
       }
 
       console.error(`[WorkerRunner] Unhandled exception processing job ${job.id}:`, err);

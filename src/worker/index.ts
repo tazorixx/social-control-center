@@ -2,26 +2,33 @@ import { initDatabase, getDbPath } from "@/lib/db";
 import { WorkerRunner } from "@/worker/runner";
 import { ProviderRegistry } from "@/lib/publishing/provider-registry";
 import { MockPublishingProvider } from "@/lib/publishing/mock-provider";
+import { getPublishingMode } from "@/lib/publishing/provider";
 
 async function main() {
   const dbPath = getDbPath();
+  const publishingMode = getPublishingMode();
+
   console.log(`====================================================`);
   console.log(`  Social Media Control Center — Background Worker   `);
-  console.log(`  Process ID: ${process.pid}                        `);
-  console.log(`  Database:   ${dbPath}                             `);
-  console.log(`  Provider:   MockPublishingProvider (Dev Mode)     `);
+  console.log(`  Process ID: ${process.pid}`);
+  console.log(`  Database:   ${dbPath}`);
+  console.log(`  Mode:       ${publishingMode.toUpperCase()}`);
   console.log(`====================================================`);
 
   // Initialize DB and ensure migrations are applied
   initDatabase(dbPath);
 
-  // Register default Mock Providers for all supported platforms
-  const mockPlatforms = ["x", "linkedin", "instagram", "facebook", "youtube"] as const;
-  for (const platform of mockPlatforms) {
-    ProviderRegistry.registerProvider(
-      platform,
-      new MockPublishingProvider({ platform, delayMs: 15 })
-    );
+  if (publishingMode === "mock") {
+    const mockPlatforms = ["x", "linkedin", "instagram", "facebook", "youtube"] as const;
+    for (const platform of mockPlatforms) {
+      ProviderRegistry.registerProvider(
+        platform,
+        new MockPublishingProvider({ platform, delayMs: 15 })
+      );
+    }
+    console.log("[Worker] Registered MockPublishingProvider for all platforms (PUBLISHING_MODE=mock).");
+  } else {
+    console.log("[Worker] Live mode active. MockPublishingProvider is strictly disabled.");
   }
 
   const runner = new WorkerRunner({
