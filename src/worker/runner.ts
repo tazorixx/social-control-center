@@ -12,6 +12,7 @@ import {
 } from "@/lib/publishing/provider";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
+import path from "node:path";
 
 export class WorkerRunner {
   private config: WorkerConfig;
@@ -129,6 +130,7 @@ export class WorkerRunner {
           if (mediaRow) {
             mediaAttachments.push({
               id: mediaRow.id,
+              storageKey: mediaRow.storage_key || path.basename(mediaRow.file_path),
               fileName: mediaRow.file_name,
               filePath: mediaRow.file_path,
               mimeType: mediaRow.mime_type,

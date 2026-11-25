@@ -2,6 +2,7 @@ import { SocialPlatform } from "@/lib/services/post";
 
 export interface PublishingMediaAttachment {
   id: string;
+  storageKey?: string;
   fileName: string;
   filePath: string;
   mimeType: string;

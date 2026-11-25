@@ -23,8 +23,10 @@ export interface CreatePostInput {
   createdBy?: string;
   platformVariants?: Array<{
     platform: SocialPlatform;
+    accountId?: string | null;
     customizedContent?: string;
     mediaIds?: string[];
+    platformMetadata?: Record<string, unknown>;
   }>;
 }
 
@@ -37,8 +39,10 @@ export interface UpdatePostInput {
   rejectionReason?: string | null;
   platformVariants?: Array<{
     platform: SocialPlatform;
+    accountId?: string | null;
     customizedContent?: string;
     mediaIds?: string[];
+    platformMetadata?: Record<string, unknown>;
   }>;
 }
 
@@ -157,22 +161,24 @@ export class PostService {
         const variantId = randomUUID();
         const content = variantCustom?.customizedContent?.trim() || input.masterContent.trim();
         const mediaIdsJson = JSON.stringify(variantCustom?.mediaIds ?? []);
+        const accountId = variantCustom?.accountId ?? null;
+        const metadataJson = JSON.stringify(variantCustom?.platformMetadata ?? {});
 
         db.prepare(`
-          INSERT INTO post_variants (id, post_id, platform, customized_content, media_ids, platform_metadata, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, '{}', ?, ?)
-        `).run(variantId, id, platform, content, mediaIdsJson, now, now);
+          INSERT INTO post_variants (id, post_id, platform, account_id, customized_content, media_ids, platform_metadata, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(variantId, id, platform, accountId, content, mediaIdsJson, metadataJson, now, now);
 
         createdVariants.push({
           id: variantId,
           post_id: id,
           platform,
-          account_id: null,
+          account_id: accountId,
           customized_content: content,
           media_ids: mediaIdsJson,
           external_post_id: null,
           external_url: null,
-          platform_metadata: "{}",
+          platform_metadata: metadataJson,
           created_at: now,
           updated_at: now,
         });
@@ -230,19 +236,22 @@ export class PostService {
           const content = v.customizedContent !== undefined ? v.customizedContent.trim() : newContent;
           const mediaIds = JSON.stringify(v.mediaIds ?? []);
 
-          const existingVariant = db.prepare("SELECT id FROM post_variants WHERE post_id = ? AND platform = ?").get(id, v.platform) as { id: string } | undefined;
+          const existingVariant = db.prepare("SELECT id, account_id, platform_metadata FROM post_variants WHERE post_id = ? AND platform = ?").get(id, v.platform) as { id: string; account_id: string | null; platform_metadata: string } | undefined;
           if (existingVariant) {
+            const nextAccountId = v.accountId !== undefined ? v.accountId : existingVariant.account_id;
+            const nextMetadata = v.platformMetadata !== undefined ? JSON.stringify(v.platformMetadata) : existingVariant.platform_metadata;
             db.prepare(`
               UPDATE post_variants
-              SET customized_content = ?, media_ids = ?, updated_at = ?
+              SET customized_content = ?, media_ids = ?, account_id = ?, platform_metadata = ?, updated_at = ?
               WHERE id = ?
-            `).run(content, mediaIds, now, existingVariant.id);
+            `).run(content, mediaIds, nextAccountId, nextMetadata, now, existingVariant.id);
           } else {
             const variantId = randomUUID();
+            const metadataJson = JSON.stringify(v.platformMetadata ?? {});
             db.prepare(`
-              INSERT INTO post_variants (id, post_id, platform, customized_content, media_ids, platform_metadata, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, '{}', ?, ?)
-            `).run(variantId, id, v.platform, content, mediaIds, now, now);
+              INSERT INTO post_variants (id, post_id, platform, account_id, customized_content, media_ids, platform_metadata, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(variantId, id, v.platform, v.accountId ?? null, content, mediaIds, metadataJson, now, now);
           }
         }
       }

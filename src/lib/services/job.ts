@@ -2,6 +2,7 @@ import { getDb, withTransaction } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { PostVariantRecord, SocialPlatform } from "@/lib/services/post";
 import { JobStatus, JobPayloadSnapshot } from "@/worker/types";
+import { LeaseManager } from "@/worker/lease-manager";
 
 export interface PublishingJobRecord {
   id: string;
@@ -55,6 +56,13 @@ export class JobService {
           mediaIds = [];
         }
 
+        let variantMetadata: Record<string, unknown> = {};
+        try {
+          variantMetadata = JSON.parse(variant.platform_metadata || "{}");
+        } catch {
+          variantMetadata = {};
+        }
+
         const snapshot: JobPayloadSnapshot = {
           platform: variant.platform,
           accountId: variant.account_id,
@@ -62,6 +70,7 @@ export class JobService {
           mediaIds,
           scheduledAt,
           version: 1,
+          metadata: variantMetadata,
         };
         const payloadJson = JSON.stringify(snapshot);
 
@@ -249,6 +258,9 @@ export class JobService {
           SET external_post_id = ?, updated_at = ?
           WHERE id = ?
         `).run(extId, now, existing.post_variant_id);
+
+        const leaseMgr = new LeaseManager(db);
+        leaseMgr.syncParentPostStatus(existing.post_id);
       } else {
         db.prepare(`
           UPDATE publishing_jobs
