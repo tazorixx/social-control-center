@@ -446,6 +446,146 @@ function applyMigrations(db: DatabaseSync) {
 
     recordMigration(5, "oauth_and_accounts_v5");
   }
+
+  // Migration 6: AI Social Growth & Trend Intelligence System
+  if (!isApplied(6)) {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS growth_trends (
+        id TEXT PRIMARY KEY,
+        trend_name TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        industry TEXT NOT NULL,
+        niche TEXT NOT NULL,
+        content_format TEXT NOT NULL,
+        evidence_url TEXT NOT NULL,
+        source_name TEXT NOT NULL,
+        discovered_at TEXT NOT NULL,
+        published_or_period TEXT NOT NULL,
+        growth_evidence TEXT NOT NULL,
+        competition_level TEXT NOT NULL,
+        saturation_status TEXT NOT NULL CHECK(saturation_status IN ('EMERGING', 'RISING', 'PEAK', 'DECLINING')),
+        brand_relevance TEXT NOT NULL,
+        suggested_opportunity TEXT NOT NULL,
+        confidence_score REAL NOT NULL,
+        verified_observations TEXT NOT NULL DEFAULT '[]',
+        ai_interpretation TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS growth_viral_examples (
+        id TEXT PRIMARY KEY,
+        source_url TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        content_format TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        opening_hook TEXT NOT NULL,
+        video_structure TEXT NOT NULL,
+        storytelling_pattern TEXT NOT NULL,
+        duration_seconds INTEGER,
+        editing_style TEXT NOT NULL,
+        thumbnail_design TEXT NOT NULL,
+        caption_structure TEXT NOT NULL,
+        cta_strategy TEXT NOT NULL,
+        observed_metrics TEXT NOT NULL,
+        posted_at TEXT NOT NULL,
+        audience_relevance TEXT NOT NULL,
+        why_it_worked TEXT NOT NULL,
+        reusable_techniques TEXT NOT NULL DEFAULT '[]',
+        original_opportunity TEXT NOT NULL,
+        confidence_score REAL NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS growth_communities (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        official_url TEXT NOT NULL,
+        topic_niche TEXT NOT NULL,
+        target_audience TEXT NOT NULL,
+        member_count_estimate TEXT NOT NULL,
+        activity_indicator TEXT NOT NULL,
+        community_rules TEXT NOT NULL,
+        promo_restrictions TEXT NOT NULL,
+        business_relevance TEXT NOT NULL,
+        participation_strategy TEXT NOT NULL,
+        opportunities TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS growth_competitors (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        profile_url TEXT NOT NULL,
+        handle TEXT NOT NULL,
+        posting_frequency TEXT NOT NULL,
+        content_formats TEXT NOT NULL DEFAULT '[]',
+        popular_topics TEXT NOT NULL DEFAULT '[]',
+        public_engagement TEXT NOT NULL,
+        repeated_themes TEXT NOT NULL DEFAULT '[]',
+        brand_positioning TEXT NOT NULL,
+        audience_questions TEXT NOT NULL DEFAULT '[]',
+        content_gaps TEXT NOT NULL DEFAULT '[]',
+        last_analyzed_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS growth_hooks_library (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        hook_text TEXT NOT NULL,
+        headline_options TEXT NOT NULL DEFAULT '[]',
+        structure_template TEXT NOT NULL,
+        visual_direction TEXT NOT NULL,
+        caption_template TEXT NOT NULL,
+        cta_template TEXT NOT NULL,
+        hashtags TEXT NOT NULL DEFAULT '[]',
+        recommended_platform TEXT NOT NULL,
+        recommended_format TEXT NOT NULL,
+        source_attribution TEXT NOT NULL,
+        is_saved INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS growth_weekly_reports (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        period_type TEXT NOT NULL CHECK(period_type IN ('WEEKLY', 'MONTHLY')),
+        niche TEXT NOT NULL,
+        target_audience TEXT NOT NULL,
+        executive_summary TEXT NOT NULL,
+        content_pillars TEXT NOT NULL DEFAULT '[]',
+        platform_plans TEXT NOT NULL DEFAULT '[]',
+        publishing_frequency TEXT NOT NULL DEFAULT '{}',
+        campaign_ideas TEXT NOT NULL DEFAULT '[]',
+        community_plan TEXT NOT NULL DEFAULT '[]',
+        short_video_concepts TEXT NOT NULL DEFAULT '[]',
+        prioritized_ideas TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS growth_research_runs (
+        id TEXT PRIMARY KEY,
+        agent_name TEXT NOT NULL,
+        query_key TEXT NOT NULL,
+        cache_hash TEXT NOT NULL,
+        status TEXT NOT NULL CHECK(status IN ('SUCCEEDED', 'CACHED', 'FAILED')),
+        sources_used TEXT NOT NULL DEFAULT '[]',
+        cost_usd REAL NOT NULL DEFAULT 0,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        confidence_score REAL NOT NULL DEFAULT 0,
+        error_message TEXT,
+        result_summary TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_growth_trends_platform ON growth_trends(platform, discovered_at);
+      CREATE INDEX IF NOT EXISTS idx_growth_runs_cache ON growth_research_runs(cache_hash, created_at);
+    `);
+
+    recordMigration(6, "growth_intelligence_v6");
+  }
 }
 
 export function getDb(): DatabaseSync {

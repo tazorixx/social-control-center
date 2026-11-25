@@ -58,9 +58,9 @@ describe("Phase 2 — OAuth Infrastructure & AES-256-GCM Token Security", () => 
   it("rejects tampered ciphertext or authentication tags", () => {
     const enc = encryptToken("secret-token-123");
     const parts = enc.ciphertext.split(":");
-    // Corrupt last character of ciphertext
-    const last = parts[3];
-    parts[3] = last.slice(0, -1) + (last.endsWith("A") ? "B" : "A");
+    // Corrupt first character of ciphertext (guarantees byte mutation in base64url)
+    const first = parts[3];
+    parts[3] = (first.startsWith("A") ? "B" : "A") + first.slice(1);
     const tampered = parts.join(":");
 
     expect(() => decryptToken(tampered)).toThrow();
