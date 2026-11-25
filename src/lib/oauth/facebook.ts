@@ -104,7 +104,33 @@ export async function handleFacebookCallback(params: {
     `https://graph.facebook.com/${config.graphVersion}/oauth/access_token?${longParams.toString()}`
   );
   const longData = (await longRes.json()) as any;
-  const longUserToken: string = longData.access_token || shortData.access_token;
+  if (!longRes.ok || !longData.access_token) {
+    throw new Error(
+      longData?.error?.message ||
+        "Failed to exchange short-lived Facebook token for long-lived user token."
+    );
+  }
+  const longUserToken: string = longData.access_token;
+
+  // 3b. Verify actually granted permissions via /me/permissions
+  let grantedScopes: string[] = [...FACEBOOK_REQUIRED_SCOPES];
+  try {
+    const permRes = await fetchFn(
+      `https://graph.facebook.com/${config.graphVersion}/me/permissions?access_token=${encodeURIComponent(longUserToken)}`
+    );
+    if (permRes.ok) {
+      const permData = (await permRes.json()) as {
+        data?: Array<{ permission: string; status: string }>;
+      };
+      if (Array.isArray(permData.data)) {
+        grantedScopes = permData.data
+          .filter((p) => p.status === "granted")
+          .map((p) => p.permission);
+      }
+    }
+  } catch {
+    /* keep required scopes fallback only if permissions endpoint unavailable */
+  }
 
   // 4. Discover user identity (for audit metadata only; NEVER used as Page ID)
   let fbUserId: string | null = null;
@@ -166,7 +192,7 @@ export async function handleFacebookCallback(params: {
       avatarUrl: page.picture?.data?.url ?? null,
       accessToken: page.access_token,
       tokenExpiresAt: null, // Page tokens derived from long-lived user tokens do not expire on a fixed timer
-      scopes: [...FACEBOOK_REQUIRED_SCOPES],
+      scopes: grantedScopes,
       metadata: {
         pageId: String(page.id),
         category: page.category ?? null,

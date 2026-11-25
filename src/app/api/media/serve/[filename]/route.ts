@@ -4,15 +4,14 @@ import { verifySignedMediaParams } from "@/lib/storage/media-delivery";
 import fs from "node:fs";
 import path from "node:path";
 
-function resolveMediaContext(filename: string) {
-  const decodedName = decodeURIComponent(filename);
+function resolveMediaContext(storageKey: string) {
   const storage = getStorageAdapter();
-  const filePath = storage.getFilePath(decodedName);
+  const filePath = storage.getFilePath(storageKey);
   if (!filePath || !fs.existsSync(filePath)) {
     return null;
   }
 
-  const ext = path.extname(decodedName).toLowerCase();
+  const ext = path.extname(storageKey).toLowerCase();
   let contentType = "application/octet-stream";
   for (const [mime, config] of ALLOWED_MIME_TYPES.entries()) {
     if (config.ext === ext) {
@@ -21,17 +20,23 @@ function resolveMediaContext(filename: string) {
     }
   }
 
-  return { decodedName, filePath, contentType };
+  return { storageKey, filePath, contentType };
 }
 
 function authorizeRequest(req: NextRequest, storageKey: string): NextResponse | null {
   const url = new URL(req.url);
   const exp = url.searchParams.get("exp");
   const sig = url.searchParams.get("sig");
-  const requireSigned = process.env.MEDIA_REQUIRE_SIGNED_EXTERNAL === "true";
+  const requireSigned =
+    process.env.MEDIA_REQUIRE_SIGNED_EXTERNAL === "true" ||
+    process.env.PUBLISHING_MODE === "live";
 
-  // If signature params are present OR strict signing is required, verify HMAC signature
-  if (exp !== null || sig !== null || requireSigned) {
+  const hostHeader = req.headers.get("host") || "";
+  const isLocalHost =
+    hostHeader.startsWith("127.0.0.1") || hostHeader.startsWith("localhost");
+
+  // Always verify if signature params are present, or if strict signing is required for non-local/external access
+  if (exp !== null || sig !== null || (requireSigned && !isLocalHost) || process.env.MEDIA_REQUIRE_SIGNED_EXTERNAL === "true") {
     try {
       const check = verifySignedMediaParams(storageKey, exp, sig);
       if (!check.valid) {
@@ -51,14 +56,14 @@ export async function HEAD(
 ) {
   try {
     const { filename } = await params;
+    const authError = authorizeRequest(req, filename);
+    if (authError) {
+      return new NextResponse(null, { status: authError.status });
+    }
+
     const ctx = resolveMediaContext(filename);
     if (!ctx) {
       return new NextResponse(null, { status: 404 });
-    }
-
-    const authError = authorizeRequest(req, ctx.decodedName);
-    if (authError) {
-      return new NextResponse(null, { status: authError.status });
     }
 
     const stat = await fs.promises.stat(ctx.filePath);
@@ -82,14 +87,14 @@ export async function GET(
 ) {
   try {
     const { filename } = await params;
+    const authError = authorizeRequest(req, filename);
+    if (authError) {
+      return authError;
+    }
+
     const ctx = resolveMediaContext(filename);
     if (!ctx) {
       return new NextResponse("File Not Found", { status: 404 });
-    }
-
-    const authError = authorizeRequest(req, ctx.decodedName);
-    if (authError) {
-      return authError;
     }
 
     const stat = await fs.promises.stat(ctx.filePath);

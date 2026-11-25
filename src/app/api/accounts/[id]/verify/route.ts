@@ -42,6 +42,12 @@ export async function POST(
 
     if (creds.account.platform === "facebook") {
       const pageId = creds.account.externalAccountId;
+      if (!pageId) {
+        return NextResponse.json(
+          { ok: false, error: "Facebook Page account is missing its external Page ID." },
+          { status: 400 }
+        );
+      }
       const res = await fetch(
         `https://graph.facebook.com/${graphVersion}/${pageId}?fields=id,name&access_token=${encodeURIComponent(creds.accessToken)}`
       );

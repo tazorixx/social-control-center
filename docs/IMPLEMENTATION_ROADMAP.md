@@ -47,8 +47,16 @@ flowchart LR
   6. Dedicated "Publishing Queue" UI, live worker status pill badge, Attempt History and Reconcile modals.
 - **Status**: **100% COMPLETED & VERIFIED** (79 Vitest unit/integration tests passing; 26 Playwright E2E browser tests passing; `docs/MILESTONE_3_IMPLEMENTATION_REPORT.md`).
 
-### Milestone 4 — Platform Adapters & OAuth Security [NEXT IN EXECUTION]
-- **Objective**: Connect social networks via OAuth 2.0 PKCE and execute end-to-end publishing through the verified engine.
+### Milestone 4 — Platform Adapters & OAuth Security [CODE & TESTS COMPLETE; LIVE ACCOUNT VERIFICATION PENDING CREDENTIALS]
+- **Objective**: Connect social networks via OAuth 2.0 and execute end-to-end publishing through the verified engine.
+- **Key Deliverables**:
+  1. Explicit `PUBLISHING_MODE=mock|live` safety enforcement forbidding silent mock fallback in live mode.
+  2. Versioned AES-256-GCM token encryption (`src/lib/security/encryption.ts`), single-use OAuth state/PKCE, and `AccountService`.
+  3. HMAC-SHA256 signed HTTPS media delivery (`/api/media/serve/[filename]` with `HEAD` & `Range`).
+  4. Instagram Login OAuth + `InstagramProvider` (Single Image, Video/Reel, Carousel).
+  5. Facebook Page OAuth (`/me/accounts`) + `FacebookProvider` (Text, Photo, Video).
+  6. Connected Accounts UI with verify/refresh, reconnect, disconnect, and zero token exposure.
+- **Status**: **CODE & AUTOMATED TESTS COMPLETE** (104 Vitest tests passing, Playwright E2E passing; live publishing verification requires Meta Developer App credentials & `PUBLIC_BASE_URL` HTTPS ingress; `docs/MILESTONE_4_IMPLEMENTATION_REPORT.md`).
 - **Platform Priority**: **X (Twitter API v2)** or **LinkedIn Community Management API** based on available user credentials.
 - **Key Deliverables**:
   1. OAuth callback route (`/api/auth/[platform]/callback`) with state token verification.

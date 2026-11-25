@@ -109,8 +109,14 @@ export async function handleInstagramCallback(params: {
     `https://graph.instagram.com/access_token?${longParams.toString()}`
   );
   const longData = (await longRes.json()) as any;
+  if (!longRes.ok || !longData.access_token) {
+    throw new Error(
+      longData?.error?.message ||
+        "Failed to exchange short-lived Instagram token for 60-day long-lived token."
+    );
+  }
 
-  const finalToken: string = longData.access_token || shortData.access_token;
+  const finalToken: string = longData.access_token;
   const expiresInSec: number = Number(longData.expires_in || 5184000); // ~60 days
   const tokenExpiresAt = new Date(Date.now() + expiresInSec * 1000).toISOString();
 

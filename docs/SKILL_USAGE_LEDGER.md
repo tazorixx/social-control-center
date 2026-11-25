@@ -45,12 +45,20 @@ In accordance with the Stage 3 Working Agreement, every skill applied during arc
   - `systematic-debugging`: Diagnosing SQLite ISO-8601 string vs `datetime('now')` ordering and Playwright dialog auto-dismissal.
   - `playwright-testing`: E2E test suite for Publishing Queue, live telemetry, attempt history, and reconciliation modal.
   - `verification-before-completion`: Verification gates confirming 79 Vitest tests, 26 Playwright E2E tests, clean typecheck, and successful Turbopack build.
+- **Milestone 4 (Real Social Media Integration & Live Publishing)**:
+  - `grounded-citations`: Verified current Meta Graph API v21.0 Instagram Login (`instagram_business_basic`, `instagram_business_content_publish`, `graph.instagram.com`) and Facebook Page (`pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `/me/accounts`) endpoints.
+  - `security-and-hardening`: Implemented versioned AES-256-GCM encryption (`src/lib/security/encryption.ts`), single-use OAuth state/PKCE (`src/lib/oauth/state-manager.ts`), HMAC-SHA256 signed media URLs, token wiping on disconnect, and strict live-mode mock isolation.
+  - `api-and-interface-design`: Designed `/api/accounts/**`, `/api/auth/{instagram,facebook}/{connect,callback}`, `InstagramProvider`, and `FacebookProvider` contracts.
+  - `test-driven-development`: Authored `provider-safety.test.ts`, `oauth-infrastructure.test.ts`, `instagram-provider.test.ts`, `facebook-provider.test.ts`, and `live-integration.test.ts`.
+  - `playwright-testing`: Authored `tests/e2e/social-accounts.spec.ts` verifying Connected Accounts UI, OAuth error handling, and zero token exposure.
+  - `requesting-code-review`: Independent read-only `code-reviewer` subagent audit of Milestone 4 diff.
+  - `verification-before-completion`: Verified full Vitest, Playwright, TypeScript, and Next.js build gates.
 
 ---
 
 ## 3. Upcoming Skill Allocations by Milestone
 
-- **Milestone 4 (Platform Adapters & OAuth Security)**:
+- **Milestone 5 (Extended Adapters — LinkedIn, YouTube, X & Analytics)**:
   - `security-and-hardening`: AES-256-GCM token encryption, refresh rotation, OAuth callback validation.
   - `youtube-content`: YouTube Data API v3 video and Shorts upload workflows.
   - `social-media-content-calendar`: Campaign structure and multi-platform post variations.

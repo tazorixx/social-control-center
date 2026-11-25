@@ -27,10 +27,12 @@ function parseKeyMaterial(rawKey: string, label: string): Buffer {
   if (/^[0-9a-fA-F]{64}$/.test(trimmed)) {
     return Buffer.from(trimmed, "hex");
   }
-  // Base64 -> check if 32 bytes
-  const b64 = Buffer.from(trimmed, "base64");
-  if (b64.length === 32) {
-    return b64;
+  // Base64 -> validate strict base64 format and check if 32 bytes
+  if (/^[A-Za-z0-9+/]+={0,2}$/.test(trimmed)) {
+    const b64 = Buffer.from(trimmed, "base64");
+    if (b64.length === 32) {
+      return b64;
+    }
   }
   throw new Error(
     `${label} must be a 32-byte key encoded as 64 hex chars or 44-char base64.`
@@ -111,7 +113,7 @@ export function decryptToken(payload: string): string {
   }
 
   const parts = payload.split(":");
-  if (parts.length !== 4 || !parts[0].startsWith("v")) {
+  if (parts.length !== 4 || !/^v\d+$/.test(parts[0])) {
     throw new Error("Invalid encrypted token format.");
   }
 
