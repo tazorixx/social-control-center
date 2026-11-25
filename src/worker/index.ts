@@ -2,6 +2,8 @@ import { initDatabase, getDbPath } from "@/lib/db";
 import { WorkerRunner } from "@/worker/runner";
 import { ProviderRegistry } from "@/lib/publishing/provider-registry";
 import { MockPublishingProvider } from "@/lib/publishing/mock-provider";
+import { InstagramProvider } from "@/lib/publishing/providers/instagram-provider";
+import { FacebookProvider } from "@/lib/publishing/providers/facebook-provider";
 import { getPublishingMode } from "@/lib/publishing/provider";
 
 async function main() {
@@ -28,7 +30,9 @@ async function main() {
     }
     console.log("[Worker] Registered MockPublishingProvider for all platforms (PUBLISHING_MODE=mock).");
   } else {
-    console.log("[Worker] Live mode active. MockPublishingProvider is strictly disabled.");
+    ProviderRegistry.registerProvider("instagram", new InstagramProvider());
+    ProviderRegistry.registerProvider("facebook", new FacebookProvider());
+    console.log("[Worker] Live mode active. Registered InstagramProvider and FacebookProvider. MockPublishingProvider is strictly disabled.");
   }
 
   const runner = new WorkerRunner({
