@@ -30,6 +30,7 @@ interface HealthData {
 
 interface WorkerStatusData {
   ok: boolean;
+  publishingMode?: "mock" | "live";
   overallStatus: "HEALTHY" | "STALE" | "STOPPED";
   activeWorkersCount: number;
   staleWorkersCount: number;
@@ -41,6 +42,23 @@ interface WorkerStatusData {
     active_jobs_count: number;
     last_heartbeat_at: string;
   }>;
+}
+
+interface SocialAccountItem {
+  id: string;
+  platform: SocialPlatform;
+  externalAccountId: string | null;
+  accountName: string;
+  accountHandle: string;
+  accountType: string | null;
+  avatarUrl: string | null;
+  scopes: string[];
+  status: "ACTIVE" | "EXPIRED" | "DISCONNECTED" | "ERROR";
+  tokenHealth: "HEALTHY" | "EXPIRING_SOON" | "EXPIRED" | "DISCONNECTED" | "ERROR";
+  tokenExpiresAt: string | null;
+  lastVerifiedAt: string | null;
+  lastError: string | null;
+  metadata: Record<string, unknown>;
 }
 
 interface PublishingJobItem {
@@ -206,6 +224,17 @@ export default function Home() {
   const [queueNotice, setQueueNotice] = useState<string>("");
   const [workerHealth, setWorkerHealth] = useState<WorkerStatusData | null>(null);
 
+  // Connected Social Accounts State
+  const [accounts, setAccounts] = useState<SocialAccountItem[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [publishingMode, setPublishingMode] = useState<"mock" | "live">("mock");
+  const [oauthConfigured, setOauthConfigured] = useState<{ instagram: boolean; facebook: boolean }>({
+    instagram: false,
+    facebook: false,
+  });
+  const [accountNotice, setAccountNotice] = useState<string>("");
+  const [accountActionId, setAccountActionId] = useState<string | null>(null);
+
   // Selected Job for Attempts Modal
   const [selectedJobForAttempts, setSelectedJobForAttempts] = useState<PublishingJobItem | null>(null);
   const [jobAttempts, setJobAttempts] = useState<any[]>([]);
@@ -230,9 +259,28 @@ export default function Home() {
       if (res.ok) {
         const data = await res.json();
         setWorkerHealth(data);
+        if (data.publishingMode) setPublishingMode(data.publishingMode);
       }
     } catch {
       // Degraded worker status
+    }
+  }, []);
+
+  // Refresh Connected Accounts
+  const refreshAccounts = useCallback(async () => {
+    setAccountsLoading(true);
+    try {
+      const res = await fetch("/api/accounts", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setAccounts(data.accounts || []);
+        if (data.publishingMode) setPublishingMode(data.publishingMode);
+        if (data.oauthConfigured) setOauthConfigured(data.oauthConfigured);
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setAccountsLoading(false);
     }
   }, []);
 
@@ -338,12 +386,33 @@ export default function Home() {
     void refreshMedia();
     void refreshJobs();
     void refreshWorkerStatus();
+    void refreshAccounts();
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const section = params.get("section");
+      const oauthConnected = params.get("oauth_connected");
+      const accountHandle = params.get("account_handle");
+      const oauthError = params.get("oauth_error");
+
+      if (section === "accounts") {
+        setActive("Social Accounts");
+      }
+      if (oauthConnected) {
+        setAccountNotice(`✓ Connected ${oauthConnected.toUpperCase()} (${accountHandle || "account"}) successfully!`);
+      } else if (oauthError) {
+        setAccountNotice(`Error: ${oauthError}`);
+      }
+      if (section || oauthConnected || oauthError) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
 
     const interval = setInterval(() => {
       void refreshWorkerStatus();
     }, 5000);
     return () => clearInterval(interval);
-  }, [refreshHealth, refreshHermes, refreshPosts, refreshMedia, refreshJobs, refreshWorkerStatus]);
+  }, [refreshHealth, refreshHermes, refreshPosts, refreshMedia, refreshJobs, refreshWorkerStatus, refreshAccounts]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -422,11 +491,15 @@ export default function Home() {
     setSavingPost(true);
     setPostNotice("");
 
-    const payloadVariants = selectedPlatforms.map((p) => ({
-      platform: p,
-      customizedContent: platformVariants[p] || newContent.trim(),
-      mediaIds: attachedMediaIds,
-    }));
+    const payloadVariants = selectedPlatforms.map((p) => {
+      const activeAcc = accounts.find((a) => a.platform === p && a.status === "ACTIVE");
+      return {
+        platform: p,
+        accountId: activeAcc?.id ?? null,
+        customizedContent: platformVariants[p] || newContent.trim(),
+        mediaIds: attachedMediaIds,
+      };
+    });
 
     try {
       if (editingPostId) {
@@ -686,6 +759,47 @@ export default function Home() {
       void refreshHealth();
     } catch (err) {
       setQueueNotice(err instanceof Error ? `Error: ${err.message}` : "Failed to cancel job.");
+    }
+  }
+
+  // Handle Verify / Refresh Account Token Health
+  async function handleVerifyAccount(id: string) {
+    setAccountActionId(id);
+    setAccountNotice("");
+    try {
+      const res = await fetch(`/api/accounts/${id}/verify`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Account verification failed");
+      setAccountNotice(
+        data.refreshed
+          ? "✓ Token refreshed and account verified successfully."
+          : "✓ Account connection verified as ACTIVE."
+      );
+      void refreshAccounts();
+    } catch (err) {
+      setAccountNotice(err instanceof Error ? `Error: ${err.message}` : "Verification failed.");
+      void refreshAccounts();
+    } finally {
+      setAccountActionId(null);
+    }
+  }
+
+  // Handle Disconnect Account
+  async function handleDisconnectAccount(id: string, handle: string) {
+    if (!confirm(`Disconnect ${handle}? This will wipe its encrypted tokens from local storage.`)) return;
+    setAccountActionId(id);
+    setAccountNotice("");
+    try {
+      const res = await fetch(`/api/accounts/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to disconnect account");
+      setAccountNotice(`✓ Disconnected ${handle} and wiped stored credentials.`);
+      void refreshAccounts();
+      void refreshHealth();
+    } catch (err) {
+      setAccountNotice(err instanceof Error ? `Error: ${err.message}` : "Failed to disconnect.");
+    } finally {
+      setAccountActionId(null);
     }
   }
 
@@ -1671,13 +1785,22 @@ export default function Home() {
               </div>
             )}
 
-            {/* Mock Provider Mode Banner */}
-            <div className="mock-provider-banner">
-              <span className="mock-badge">MOCK MODE ACTIVE</span>
-              <span>
-                Milestone 3 is running in isolated development mode. All scheduled jobs execute through deterministic <strong>MockPublishingProvider</strong> without calling external social APIs. Real platform adapters will follow in Milestone 4.
-              </span>
-            </div>
+            {/* Publishing Mode Banner */}
+            {publishingMode === "live" ? (
+              <div className="mock-provider-banner" style={{ borderColor: "#10b981", background: "rgba(16, 185, 129, 0.08)" }}>
+                <span className="mock-badge" style={{ background: "#059669", color: "#fff" }}>LIVE MODE ACTIVE</span>
+                <span>
+                  Publishing Engine is running in <strong>LIVE MODE</strong>. Jobs dispatch exclusively through registered real social platform adapters. Mock fallback is disabled.
+                </span>
+              </div>
+            ) : (
+              <div className="mock-provider-banner">
+                <span className="mock-badge">MOCK MODE ACTIVE</span>
+                <span>
+                  Milestone 3 is running in isolated development mode. All scheduled jobs execute through deterministic <strong>MockPublishingProvider</strong> without calling external social APIs. Real platform adapters will follow in Milestone 4.
+                </span>
+              </div>
+            )}
 
             {/* Queue Telemetry Cards */}
             <div className="overview-stats-grid" style={{ marginBottom: "24px" }}>
@@ -1871,38 +1994,200 @@ export default function Home() {
               <div>
                 <div className="eyebrow">ACCOUNT CONNECTIONS</div>
                 <h1>Social Accounts<span>.</span></h1>
-                <p>Manage official OAuth 2.0 connections across all target networks.</p>
+                <p>Manage official OAuth 2.0 connections, permissions, and encrypted token health across target networks.</p>
               </div>
+              <button className="btn-secondary" onClick={() => void refreshAccounts()} disabled={accountsLoading}>
+                {accountsLoading ? "Refreshing…" : "↻ Refresh Accounts"}
+              </button>
             </div>
 
+            {/* Environment Mode Banner */}
+            {publishingMode === "live" ? (
+              <div className="mock-provider-banner" style={{ borderColor: "#10b981", background: "rgba(16, 185, 129, 0.08)", marginBottom: "20px" }}>
+                <span className="mock-badge" style={{ background: "#059669", color: "#fff" }}>LIVE MODE ACTIVE</span>
+                <span>
+                  Real platform publishing is enabled (<code>PUBLISHING_MODE=live</code>). Only verified, active OAuth accounts can publish.
+                </span>
+              </div>
+            ) : (
+              <div className="mock-provider-banner" style={{ marginBottom: "20px" }}>
+                <span className="mock-badge">MOCK MODE ACTIVE</span>
+                <span>
+                  Environment is set to <code>PUBLISHING_MODE=mock</code>. You can still connect and verify real OAuth accounts here; set <code>PUBLISHING_MODE=live</code> when ready to publish live.
+                </span>
+              </div>
+            )}
+
+            {accountNotice && (
+              <div
+                style={{
+                  background: accountNotice.startsWith("✓") ? "#ecfdf5" : "#fef2f2",
+                  border: `1px solid ${accountNotice.startsWith("✓") ? "#a7f3d0" : "#fecaca"}`,
+                  padding: "12px 16px",
+                  borderRadius: "8px",
+                  marginBottom: "20px",
+                  color: accountNotice.startsWith("✓") ? "#065f46" : "#991b1b",
+                  fontSize: "12px",
+                  fontWeight: 500,
+                }}
+              >
+                {accountNotice}
+              </div>
+            )}
+
             <div className="cards-grid">
-              {availablePlatforms.map((p) => (
-                <div key={p.id} className="account-card-full">
-                  <div>
-                    <div className="account-card-header">
-                      <div className="account-platform-title">
-                        <div className={`account-platform-icon ${p.iconClass}`}>{p.id.toUpperCase().charAt(0)}</div>
-                        <div>
-                          <strong>{p.label}</strong>
-                          <span style={{ display: "block", fontSize: "10px", color: "#94a3b8" }}>Official API</span>
+              {availablePlatforms.map((p) => {
+                const platformAccounts = accounts.filter((a) => a.platform === p.id && a.status !== "DISCONNECTED");
+                const primaryAccount = platformAccounts[0] ?? null;
+                const isMetaLive = p.id === "instagram" || p.id === "facebook";
+                const isConfigured =
+                  p.id === "instagram"
+                    ? oauthConfigured.instagram
+                    : p.id === "facebook"
+                    ? oauthConfigured.facebook
+                    : false;
+
+                const statusBadgeClass = primaryAccount
+                  ? primaryAccount.status === "ACTIVE"
+                    ? "badge scheduled"
+                    : "badge failed"
+                  : "badge disconnected";
+
+                return (
+                  <div key={p.id} className="account-card-full" data-testid={`account-card-${p.id}`}>
+                    <div>
+                      <div className="account-card-header">
+                        <div className="account-platform-title">
+                          {primaryAccount?.avatarUrl ? (
+                            <img
+                              src={primaryAccount.avatarUrl}
+                              alt={primaryAccount.accountName}
+                              style={{ width: "36px", height: "36px", borderRadius: "8px", objectFit: "cover" }}
+                            />
+                          ) : (
+                            <div className={`account-platform-icon ${p.iconClass}`}>{p.id.toUpperCase().charAt(0)}</div>
+                          )}
+                          <div>
+                            <strong>{primaryAccount ? primaryAccount.accountName : p.label}</strong>
+                            <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
+                              {primaryAccount
+                                ? `${primaryAccount.accountHandle} · ${primaryAccount.accountType || "Account"}`
+                                : isMetaLive
+                                ? "Official Meta API"
+                                : "Milestone 5+ Adapter"}
+                            </span>
+                          </div>
                         </div>
+                        <span className={statusBadgeClass}>
+                          {primaryAccount ? primaryAccount.status : "Disconnected"}
+                        </span>
                       </div>
-                      <span className="badge disconnected">Disconnected</span>
+
+                      {primaryAccount ? (
+                        <div className="account-meta-list">
+                          <div className="account-meta-item">
+                            <span>External ID</span>
+                            <strong>{primaryAccount.externalAccountId || "—"}</strong>
+                          </div>
+                          <div className="account-meta-item">
+                            <span>Token Health</span>
+                            <strong
+                              style={{
+                                color:
+                                  primaryAccount.tokenHealth === "HEALTHY"
+                                    ? "#059669"
+                                    : primaryAccount.tokenHealth === "EXPIRING_SOON"
+                                    ? "#d97706"
+                                    : "#dc2626",
+                              }}
+                            >
+                              {primaryAccount.tokenHealth}
+                            </strong>
+                          </div>
+                          <div className="account-meta-item">
+                            <span>Last Verified</span>
+                            <strong>
+                              {primaryAccount.lastVerifiedAt
+                                ? new Date(primaryAccount.lastVerifiedAt).toLocaleString()
+                                : "Never"}
+                            </strong>
+                          </div>
+                          <div className="account-meta-item">
+                            <span>Granted Scopes</span>
+                            <strong style={{ fontSize: "10px" }}>
+                              {primaryAccount.scopes.length > 0 ? primaryAccount.scopes.join(", ") : "None"}
+                            </strong>
+                          </div>
+                          {primaryAccount.lastError && (
+                            <div style={{ fontSize: "11px", color: "#dc2626", marginTop: "6px" }}>
+                              Error: {primaryAccount.lastError}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="account-meta-list">
+                          <div className="account-meta-item"><span>Max Character Limit</span><strong>{p.limit.toLocaleString()}</strong></div>
+                          <div className="account-meta-item">
+                            <span>OAuth Flow</span>
+                            <strong>{p.id === "instagram" ? "Instagram Login" : p.id === "facebook" ? "Facebook Page OAuth" : "OAuth 2.0 PKCE"}</strong>
+                          </div>
+                          <div className="account-meta-item"><span>Token Storage</span><strong>AES-256-GCM (Server-Only)</strong></div>
+                          <div className="account-meta-item">
+                            <span>OAuth Config</span>
+                            <strong>{isMetaLive ? (isConfigured ? "Ready" : "Env Keys Needed") : "Planned"}</strong>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="account-meta-list">
-                      <div className="account-meta-item"><span>Max Character Limit</span><strong>{p.limit.toLocaleString()}</strong></div>
-                      <div className="account-meta-item"><span>OAuth Flow</span><strong>OAuth 2.0 PKCE</strong></div>
-                      <div className="account-meta-item"><span>Token Storage</span><strong>AES-256-GCM</strong></div>
-                      <div className="account-meta-item"><span>Adapter Status</span><strong>Ready</strong></div>
-                    </div>
+                    {primaryAccount ? (
+                      <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
+                        <button
+                          className="btn-secondary"
+                          style={{ flex: 1 }}
+                          disabled={accountActionId === primaryAccount.id}
+                          onClick={() => void handleVerifyAccount(primaryAccount.id)}
+                        >
+                          {accountActionId === primaryAccount.id ? "Checking…" : "Verify / Refresh"}
+                        </button>
+                        {isMetaLive && (
+                          <a
+                            href={`/api/auth/${p.id}/connect`}
+                            className="btn-secondary"
+                            style={{ textAlign: "center", textDecoration: "none" }}
+                          >
+                            Reconnect ↗
+                          </a>
+                        )}
+                        <button
+                          className="btn-secondary"
+                          style={{ color: "#dc2626" }}
+                          disabled={accountActionId === primaryAccount.id}
+                          onClick={() => void handleDisconnectAccount(primaryAccount.id, primaryAccount.accountHandle)}
+                        >
+                          Disconnect
+                        </button>
+                      </div>
+                    ) : isMetaLive ? (
+                      <a
+                        href={`/api/auth/${p.id}/connect`}
+                        className="btn-primary"
+                        style={{ display: "block", width: "100%", marginTop: "12px", textAlign: "center", textDecoration: "none" }}
+                      >
+                        Connect {p.label} Account ↗
+                      </a>
+                    ) : (
+                      <button
+                        className="btn-secondary"
+                        style={{ width: "100%", marginTop: "12px", opacity: 0.7 }}
+                        disabled
+                      >
+                        {p.label} Adapter Planned
+                      </button>
+                    )}
                   </div>
-
-                  <button className="btn-primary" style={{ width: "100%", marginTop: "12px" }}>
-                    Connect {p.label} Account ↗
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
