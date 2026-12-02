@@ -25,7 +25,21 @@ export const ALLOWED_MIME_TYPES = new Map<string, { ext: string; type: "image" |
   ["image/gif", { ext: ".gif", type: "image", maxBytes: 15 * 1024 * 1024 }],  // 15MB
   ["video/mp4", { ext: ".mp4", type: "video", maxBytes: 100 * 1024 * 1024 }], // 100MB
   ["video/quicktime", { ext: ".mov", type: "video", maxBytes: 100 * 1024 * 1024 }], // 100MB
+  ["image/svg+xml", { ext: ".svg", type: "image", maxBytes: 5 * 1024 * 1024 }], // 5MB sanitized SVG
 ]);
+
+export function sanitizeSvgBuffer(buffer: Buffer): Buffer {
+  const raw = buffer.toString("utf8");
+  if (!/<svg[\s>]/i.test(raw)) {
+    throw new Error("Invalid SVG file: missing <svg> root element.");
+  }
+  const cleaned = raw
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+    .replace(/javascript\s*:/gi, "");
+  return Buffer.from(cleaned, "utf8");
+}
 
 export class LocalStorageAdapter implements StorageAdapter {
   private baseDir: string;
@@ -48,11 +62,16 @@ export class LocalStorageAdapter implements StorageAdapter {
       throw new Error(`File size ${(buffer.length / (1024 * 1024)).toFixed(2)} MB exceeds maximum allowed ${maxMb} MB for ${mimeConfig.type}.`);
     }
 
-    // Magic number verification for security
-    this.verifyMagicBytes(buffer, declaredMimeType);
+    // Magic number verification & SVG sanitization for security
+    let finalBuffer = buffer;
+    if (declaredMimeType.toLowerCase() === "image/svg+xml") {
+      finalBuffer = sanitizeSvgBuffer(buffer);
+    } else {
+      this.verifyMagicBytes(buffer, declaredMimeType);
+    }
 
-    // Compute SHA-256 hash of raw buffer
-    const sha256 = crypto.createHash("sha256").update(buffer).digest("hex");
+    // Compute SHA-256 hash of final buffer
+    const sha256 = crypto.createHash("sha256").update(finalBuffer).digest("hex");
 
     // Secure randomized filename preventing collisions and path traversal
     const safeBaseName = path.basename(originalFilename).replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -67,13 +86,13 @@ export class LocalStorageAdapter implements StorageAdapter {
     }
 
     // Write file to disk
-    await fs.promises.writeFile(resolvedTarget, buffer);
+    await fs.promises.writeFile(resolvedTarget, finalBuffer);
 
     return {
       storageKey,
       filePath: resolvedTarget,
       url: `/api/media/serve/${encodeURIComponent(storageKey)}`,
-      fileSizeBytes: buffer.length,
+      fileSizeBytes: finalBuffer.length,
       sha256Hash: sha256,
       mimeType: declaredMimeType,
     };

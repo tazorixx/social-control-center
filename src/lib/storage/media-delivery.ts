@@ -104,3 +104,58 @@ export function verifySignedMediaParams(
   const match = crypto.timingSafeEqual(actualBuf, expectedBuf);
   return match ? { valid: true } : { valid: false, reason: "Invalid media signature." };
 }
+
+export interface MediaDeliveryResolution {
+  supported: boolean;
+  method: "direct_binary_upload" | "signed_https_url" | "blocked";
+  publicUrl?: string;
+  blocker?: string;
+}
+
+/**
+ * Abstracts media delivery for official platform APIs:
+ * - Direct binary/resumable upload for YouTube and supported Facebook endpoints.
+ * - Scoped HMAC-signed HTTPS URLs for Meta URL-based ingestion (never localhost/file paths).
+ */
+export class MediaDeliveryProvider {
+  static checkPublicHttpsReadiness(): { ready: boolean; baseUrl: string | null; blocker: string | null } {
+    try {
+      const baseUrl = getPublicBaseUrl();
+      getSigningSecret();
+      return { ready: true, baseUrl, blocker: null };
+    } catch (err: any) {
+      return {
+        ready: false,
+        baseUrl: null,
+        blocker: err?.message || "Public HTTPS media delivery is not configured.",
+      };
+    }
+  }
+
+  static resolveForPlatform(
+    platform: "instagram" | "facebook" | "youtube" | "linkedin" | "x",
+    storageKey?: string | null,
+    ttlSeconds = 900
+  ): MediaDeliveryResolution {
+    if (platform === "youtube") {
+      return { supported: true, method: "direct_binary_upload" };
+    }
+    if (!storageKey) {
+      return {
+        supported: false,
+        method: "blocked",
+        blocker: "Media asset is missing storageKey.",
+      };
+    }
+    try {
+      const publicUrl = createSignedMediaUrl(storageKey, ttlSeconds);
+      return { supported: true, method: "signed_https_url", publicUrl };
+    } catch (err: any) {
+      return {
+        supported: false,
+        method: "blocked",
+        blocker: err?.message || "Public HTTPS URL is required for Meta media ingestion.",
+      };
+    }
+  }
+}

@@ -99,7 +99,22 @@ export class WorkerHealthMonitor {
       if (w.status === "HEALTHY" && ageSeconds <= staleThresholdSeconds) {
         active++;
       } else if (w.status === "HEALTHY" && ageSeconds > staleThresholdSeconds) {
-        stale++;
+        let alive = false;
+        try {
+          process.kill(w.pid, 0);
+          alive = true;
+        } catch {
+          alive = false;
+        }
+        if (!alive) {
+          try {
+            db.prepare("UPDATE worker_heartbeats SET status = 'STOPPED' WHERE worker_id = ?").run(w.worker_id);
+          } catch {
+            /* ignore */
+          }
+        } else {
+          stale++;
+        }
       }
     }
 

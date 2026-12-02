@@ -30,10 +30,28 @@ export async function PATCH(
     const { id } = await params;
     const body = await req.json();
 
-    const updated = MediaService.updateMediaMetadata(id, {
-      altText: body.altText,
-      tags: body.tags,
-    });
+    if (body.action === "restore") {
+      const media = MediaService.restoreFromTrash(id);
+      return NextResponse.json({ media }, { status: 200 });
+    }
+    if (body.action === "trash") {
+      const result = MediaService.moveToTrash(id);
+      return NextResponse.json(result, { status: 200 });
+    }
+
+    let updated = MediaService.getMediaById(id);
+    if (!updated) {
+      return NextResponse.json({ error: "Media asset not found" }, { status: 404 });
+    }
+    if (typeof body.fileName === "string" && body.fileName.trim()) {
+      updated = MediaService.renameMedia(id, body.fileName);
+    }
+    if (body.altText !== undefined || body.tags !== undefined) {
+      updated = MediaService.updateMediaMetadata(id, {
+        altText: body.altText,
+        tags: body.tags,
+      });
+    }
 
     return NextResponse.json({ media: updated }, { status: 200 });
   } catch (error) {
@@ -52,6 +70,12 @@ export async function DELETE(
     const { id } = await params;
     const { searchParams } = new URL(req.url);
     const force = searchParams.get("force") === "true";
+    const mode = searchParams.get("mode");
+
+    if (mode === "trash") {
+      const result = MediaService.moveToTrash(id);
+      return NextResponse.json(result, { status: 200 });
+    }
 
     const result = await MediaService.deleteMedia(id, force);
     return NextResponse.json(result, { status: 200 });

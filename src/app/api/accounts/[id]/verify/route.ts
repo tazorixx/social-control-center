@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AccountService } from "@/lib/services/account";
 import { refreshInstagramToken } from "@/lib/oauth/instagram";
+import { refreshYouTubeToken } from "@/lib/oauth/youtube";
 
 export async function POST(
   _req: NextRequest,
@@ -57,6 +58,54 @@ export async function POST(
         const updated = AccountService.markAccountStatus(
           id,
           res.status === 401 || errData?.error?.code === 190 ? "EXPIRED" : "ERROR",
+          msg
+        );
+        return NextResponse.json({ ok: false, error: msg, account: updated }, { status: 400 });
+      }
+
+      const updated = AccountService.markAccountStatus(id, "ACTIVE", null);
+      return NextResponse.json({ ok: true, refreshed: false, account: updated });
+    }
+
+    if (creds.account.platform === "youtube") {
+      const expMs = creds.account.tokenExpiresAt
+        ? new Date(creds.account.tokenExpiresAt).getTime() - Date.now()
+        : Infinity;
+
+      if (expMs < 10 * 60 * 1000 && creds.refreshToken) {
+        const refreshed = await refreshYouTubeToken(id);
+        return NextResponse.json({ ok: true, refreshed: true, account: refreshed });
+      }
+
+      const res = await fetch(
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+        { headers: { Authorization: `Bearer ${creds.accessToken}` } }
+      );
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as any;
+        const msg = errData?.error?.message || `YouTube verification failed (HTTP ${res.status})`;
+        const updated = AccountService.markAccountStatus(
+          id,
+          res.status === 401 ? "EXPIRED" : "ERROR",
+          msg
+        );
+        return NextResponse.json({ ok: false, error: msg, account: updated }, { status: 400 });
+      }
+
+      const updated = AccountService.markAccountStatus(id, "ACTIVE", null);
+      return NextResponse.json({ ok: true, refreshed: false, account: updated });
+    }
+
+    if (creds.account.platform === "linkedin") {
+      const res = await fetch("https://api.linkedin.com/v2/userinfo", {
+        headers: { Authorization: `Bearer ${creds.accessToken}` },
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as any;
+        const msg = errData?.message || `LinkedIn verification failed (HTTP ${res.status})`;
+        const updated = AccountService.markAccountStatus(
+          id,
+          res.status === 401 ? "EXPIRED" : "ERROR",
           msg
         );
         return NextResponse.json({ ok: false, error: msg, account: updated }, { status: 400 });

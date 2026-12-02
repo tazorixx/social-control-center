@@ -6,9 +6,33 @@ import type { SocialPlatform, PostStatus } from "@/lib/services/post";
 import { PLATFORM_RULES } from "@/lib/validation/platform-rules";
 import { GrowthIntelligenceView } from "@/components/GrowthIntelligenceView";
 import { VideoStudioView } from "@/components/VideoStudioView";
+import { AnalyticsView } from "@/components/AnalyticsView";
+import { InstagramBrowserCard } from "@/components/InstagramBrowserCard";
+import { GeminiBrowserCard } from "@/components/GeminiBrowserCard";
+import { ChatGPTBrowserCard } from "@/components/ChatGPTBrowserCard";
+import { DailyContentManager } from "@/components/DailyContentManager";
+import { CreationStudio } from "@/components/CreationStudio";
+import { MediaLibraryView } from "@/components/MediaLibraryView";
+import { NavIcon, PlatformLogo, RefreshIcon } from "@/components/Icons";
 
 type Message = { role: "user" | "assistant"; content: string; time: string };
-type Section = "Overview" | "AI Assistant" | "AI Growth Intelligence" | "Video Studio" | "Content Studio" | "Publishing Calendar" | "Publishing Queue" | "Social Accounts" | "Media Library" | "Settings";
+type Section =
+  | "Overview"
+  | "Create Content"
+  | "Calendar & Publishing"
+  | "Media Library"
+  | "Research"
+  | "Ideas & Opportunities"
+  | "Analytics"
+  | "Video Studio"
+  | "Social Accounts"
+  | "Settings"
+  | "AI Assistant"
+  | "Daily Content"
+  | "Content Studio"
+  | "Publishing Calendar"
+  | "Publishing Queue"
+  | "AI Growth Intelligence";
 type CalendarView = "MONTH" | "WEEK" | "DAY";
 
 interface HealthData {
@@ -119,17 +143,17 @@ interface AuditEntry {
   created_at: string;
 }
 
-const nav: { section: Section; icon: string; group: string }[] = [
-  { section: "Overview", icon: "⌂", group: "Workspace" },
-  { section: "AI Assistant", icon: "✳", group: "Workspace" },
-  { section: "AI Growth Intelligence", icon: "◈", group: "Workspace" },
-  { section: "Video Studio", icon: "▶", group: "Publishing" },
-  { section: "Content Studio", icon: "▤", group: "Publishing" },
-  { section: "Publishing Calendar", icon: "▦", group: "Publishing" },
-  { section: "Publishing Queue", icon: "◷", group: "Publishing" },
-  { section: "Social Accounts", icon: "◎", group: "Publishing" },
-  { section: "Media Library", icon: "▧", group: "Assets" },
-  { section: "Settings", icon: "⚙", group: "System" },
+const nav: { section: Section; icon: string; group: "WORKSPACE" | "INTELLIGENCE" | "MANAGEMENT" }[] = [
+  { section: "Overview", icon: "⌂", group: "WORKSPACE" },
+  { section: "Create Content", icon: "✦", group: "WORKSPACE" },
+  { section: "Calendar & Publishing", icon: "▦", group: "WORKSPACE" },
+  { section: "Media Library", icon: "▧", group: "WORKSPACE" },
+  { section: "Research", icon: "◈", group: "INTELLIGENCE" },
+  { section: "Ideas & Opportunities", icon: "✳", group: "INTELLIGENCE" },
+  { section: "Analytics", icon: "▥", group: "INTELLIGENCE" },
+  { section: "Video Studio", icon: "▶", group: "MANAGEMENT" },
+  { section: "Social Accounts", icon: "◎", group: "MANAGEMENT" },
+  { section: "Settings", icon: "⚙", group: "MANAGEMENT" },
 ];
 
 const availablePlatforms: { id: SocialPlatform; label: string; limit: number; iconClass: string }[] = [
@@ -180,6 +204,7 @@ export default function Home() {
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [postFilter, setPostFilter] = useState<string>("ALL");
+  const [calendarCursor, setCalendarCursor] = useState<Date>(() => new Date(2026, 10, 1));
 
   // Post Editor State (Content Studio)
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
@@ -226,16 +251,25 @@ export default function Home() {
   const [jobPlatformFilter, setJobPlatformFilter] = useState<string>("ALL");
   const [jobStats, setJobStats] = useState<Record<string, number>>({});
   const [queueNotice, setQueueNotice] = useState<string>("");
+  const [emergencyStopActive, setEmergencyStopActive] = useState(false);
   const [workerHealth, setWorkerHealth] = useState<WorkerStatusData | null>(null);
 
   // Connected Social Accounts State
   const [accounts, setAccounts] = useState<SocialAccountItem[]>([]);
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [publishingMode, setPublishingMode] = useState<"mock" | "live">("mock");
-  const [oauthConfigured, setOauthConfigured] = useState<{ instagram: boolean; facebook: boolean }>({
+  const [oauthConfigured, setOauthConfigured] = useState<{
+    instagram: boolean;
+    facebook: boolean;
+    youtube: boolean;
+    linkedin: boolean;
+  }>({
     instagram: false,
     facebook: false,
+    youtube: false,
+    linkedin: false,
   });
+  const [missingEnvVars, setMissingEnvVars] = useState<Record<string, string[]>>({});
   const [accountNotice, setAccountNotice] = useState<string>("");
   const [accountActionId, setAccountActionId] = useState<string | null>(null);
 
@@ -280,6 +314,7 @@ export default function Home() {
         setAccounts(data.accounts || []);
         if (data.publishingMode) setPublishingMode(data.publishingMode);
         if (data.oauthConfigured) setOauthConfigured(data.oauthConfigured);
+        if (data.missingEnvVars) setMissingEnvVars(data.missingEnvVars);
       }
     } catch {
       // Ignore
@@ -957,18 +992,19 @@ export default function Home() {
           <span className="chevron">⌄</span>
         </div>
 
-        {(["Workspace", "Publishing", "Assets", "System"] as const).map((group) => (
+        {(["WORKSPACE", "INTELLIGENCE", "MANAGEMENT"] as const).map((group) => (
           <div className="nav-group" key={group}>
             <div className="nav-label">{group}</div>
             {nav.filter((item) => item.group === group).map((item) => (
               <button
                 key={item.section}
+                type="button"
+                aria-current={active === item.section ? "page" : undefined}
                 className={`nav-item ${active === item.section ? "active" : ""}`}
                 onClick={() => { setActive(item.section); setMobileNav(false); }}
               >
-                <span className="nav-icon">{item.icon}</span>
+                <span className="nav-icon"><NavIcon name={item.section} size={16} /></span>
                 <span>{item.section}</span>
-                {item.section === "AI Assistant" && <span className="nav-live-dot" />}
               </button>
             ))}
           </div>
@@ -989,7 +1025,7 @@ export default function Home() {
               <span>Publishing Engine</span>
             </div>
           </div>
-          <div className="sidebar-foot">STAGE 3 · COMMERCIAL SAAS BUILD</div>
+          <div className="sidebar-foot">HERMES CONTROL CENTER · PRODUCTION</div>
         </div>
       </aside>
 
@@ -1009,14 +1045,16 @@ export default function Home() {
                 {workerHealth?.overallStatus === "HEALTHY"
                   ? `Worker Active (PID: ${workerHealth.workers[0]?.pid || "OK"})`
                   : workerHealth?.overallStatus === "STALE"
-                  ? "Worker Heartbeat Stale"
-                  : "Worker Offline (Run: npm run worker)"}
+                  ? "Worker Stale"
+                  : "Worker Offline"}
               </span>
             </div>
             <div className="local-pill">
-              <span className="lock-icon">⌑</span> 127.0.0.1:3000
+              <span>127.0.0.1:3000</span>
             </div>
-            <button className="icon-button" onClick={() => { void refreshHealth(); void refreshPosts(); void refreshMedia(); void refreshJobs(); void refreshWorkerStatus(); }} title="Refresh database state">↻</button>
+            <button className="icon-button" onClick={() => { void refreshHealth(); void refreshPosts(); void refreshMedia(); void refreshJobs(); void refreshWorkerStatus(); }} title="Refresh database state" aria-label="Refresh database state">
+              <RefreshIcon size={14} />
+            </button>
             <div className="profile-avatar">A</div>
           </div>
         </header>
@@ -1026,16 +1064,21 @@ export default function Home() {
           <div className="content-wrap">
             <div className="welcome-row">
               <div>
-                <div className="eyebrow">STAGE 3 SOCIAL CONTROL CENTER</div>
+                <div className="eyebrow">SOCIAL CONTROL CENTER</div>
                 <h1>Workspace Overview<span>.</span></h1>
-                <p>Unified publishing operations across X, LinkedIn, Instagram, Facebook, and YouTube.</p>
+                <p>Unified publishing operations across Instagram, Facebook, YouTube, and LinkedIn.</p>
               </div>
-              <button className="primary-button" onClick={() => { resetEditor(); setActive("Content Studio"); }}>
-                + Create New Post <span>↗</span>
-              </button>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <button className="btn-secondary" onClick={() => setActive("Analytics")}>
+                  View Analytics
+                </button>
+                <button className="primary-button" onClick={() => setActive("Create Content")}>
+                  + Create Content <span>↗</span>
+                </button>
+              </div>
             </div>
 
-            {/* Hermes Status Banner */}
+            {/* Operational Status Bar */}
             <div className={`connection-banner ${hermesConnected ? "connected" : "disconnected"}`}>
               <div className="connection-icon">{hermesConnected ? "✓" : "!"}</div>
               <div className="connection-text">
@@ -1051,6 +1094,18 @@ export default function Home() {
               </button>
             </div>
 
+            {workerHealth?.overallStatus === "STALE" && (
+              <div className="mock-provider-banner" style={{ borderLeftColor: "#d97706", background: "#fffbeb", borderColor: "#fde68a", color: "#92400e", marginBottom: "18px" }}>
+                <span className="mock-badge" style={{ background: "#d97706" }}>WORKER STALE</span>
+                <span>
+                  Background publishing worker heartbeat is stale. Verify or restart <code>npm run worker</code> if scheduled jobs are pending.
+                </span>
+                <button className="btn-secondary" style={{ marginLeft: "auto", padding: "5px 10px", fontSize: "11px" }} onClick={() => setActive("Publishing Queue")}>
+                  Inspect Queue →
+                </button>
+              </div>
+            )}
+
             {/* Live Telemetry Metric Cards */}
             <div className="section-title-row">
               <div>
@@ -1062,18 +1117,18 @@ export default function Home() {
 
             <div className="stat-grid">
               <StatCard
-                label="Database Status"
-                value={dbConnected ? "Connected" : "Offline"}
-                detail="SQLite (WAL Mode) · Embedded"
-                icon="🗄"
+                label="Posts Created Today"
+                value={`${posts.filter((p) => p.created_at?.slice(0, 10) === new Date().toISOString().slice(0, 10)).length}`}
+                detail={`${posts.length} total posts in workspace`}
+                icon="✦"
                 tone="green"
                 loading={healthLoading}
               />
               <StatCard
-                label="Connected Accounts"
-                value={metrics ? `${metrics.accountsCount}` : "0"}
-                detail="Social Platform Profiles"
-                icon="◎"
+                label="Pending Approvals"
+                value={`${posts.filter((p) => p.status === "PENDING_APPROVAL").length}`}
+                detail="Require review before publishing"
+                icon="◷"
                 tone="blue"
                 loading={healthLoading}
               />
@@ -1086,9 +1141,9 @@ export default function Home() {
                 loading={healthLoading}
               />
               <StatCard
-                label="Media Library Assets"
-                value={metrics ? `${metrics.mediaCount}` : "0"}
-                detail="Local Asset Store"
+                label="Storage Usage"
+                value={formatBytes(mediaItems.reduce((acc, m) => acc + (m.file_size_bytes || 0), 0))}
+                detail={`${metrics?.mediaCount ?? mediaItems.length} active assets`}
                 icon="▧"
                 tone="orange"
                 loading={healthLoading}
@@ -1096,81 +1151,87 @@ export default function Home() {
             </div>
 
             {/* Recent Publishing Activity */}
-            <div className="section-title-row" style={{ marginTop: "32px" }}>
-              <div>
-                <h2>Recent Publishing Activity</h2>
-                <p>Live post records stored in the SQLite database.</p>
+            <div className="recent-posts-card" style={{ marginTop: "8px" }}>
+              <div className="card-head">
+                <div>
+                  <h3>Recent Publishing Activity</h3>
+                  <span>Showing {Math.min(posts.length, 10)} of {posts.length} persisted posts in SQLite</span>
+                </div>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <button className="btn-secondary" style={{ padding: "6px 12px", fontSize: "11px" }} onClick={() => void refreshPosts()}>
+                    Refresh ↻
+                  </button>
+                </div>
               </div>
-              <button className="btn-secondary" onClick={() => void refreshPosts()}>Refresh Activity ↻</button>
-            </div>
 
-            <div className="data-table-wrap">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Title</th>
-                    <th>Status</th>
-                    <th>Platforms</th>
-                    <th>Scheduled For</th>
-                    <th>Created</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {postsLoading ? (
-                    <tr><td colSpan={6} style={{ textAlign: "center", padding: "24px" }}>Loading records from SQLite…</td></tr>
-                  ) : posts.length === 0 ? (
+              <div className="table-responsive">
+                <table className="data-table">
+                  <thead>
                     <tr>
-                      <td colSpan={6} style={{ textAlign: "center", padding: "32px", color: "#64748b" }}>
-                        No posts created yet. Open <strong>Content Studio</strong> to author your first post.
-                      </td>
+                      <th>Title</th>
+                      <th>Status</th>
+                      <th>Platforms</th>
+                      <th>Scheduled For</th>
+                      <th>Created</th>
+                      <th style={{ textAlign: "right" }}>Actions</th>
                     </tr>
-                  ) : (
-                    posts.map((post) => (
-                      <tr key={post.id}>
-                        <td><strong>{post.title}</strong></td>
-                        <td>
-                          <span className={`badge ${post.status.toLowerCase()}`}>
-                            {post.status}
-                          </span>
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                            {post.variants && post.variants.length > 0 ? (
-                              post.variants.map((v) => (
-                                <span key={v.id} className="badge draft">{v.platform.toUpperCase()}</span>
-                              ))
-                            ) : (
-                              <span className="badge draft">ALL</span>
-                            )}
-                          </div>
-                        </td>
-                        <td>{dateLabel(post.scheduled_at)}</td>
-                        <td>{dateLabel(post.created_at)}</td>
-                        <td>
-                          <div style={{ display: "flex", gap: "6px" }}>
-                            <button
-                              className="btn-secondary"
-                              style={{ padding: "4px 8px", fontSize: "10px" }}
-                              onClick={() => loadPostIntoEditor(post)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="btn-secondary"
-                              style={{ padding: "4px 8px", fontSize: "10px" }}
-                              onClick={() => void handleDuplicatePost(post.id)}
-                              title="Duplicate post"
-                            >
-                              ⎘
-                            </button>
-                          </div>
+                  </thead>
+                  <tbody>
+                    {postsLoading ? (
+                      <tr><td colSpan={6} className="loading-state">Loading records from SQLite…</td></tr>
+                    ) : posts.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="empty-state">
+                          No posts created yet. Open <strong>Content Studio</strong> to author your first post.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      posts.slice(0, 10).map((post) => (
+                        <tr key={post.id}>
+                          <td>
+                            <strong style={{ color: "var(--ink)" }}>{post.title}</strong>
+                          </td>
+                          <td>
+                            <span className={`badge ${post.status.toLowerCase()}`}>
+                              {post.status}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                              {post.variants && post.variants.length > 0 ? (
+                                post.variants.map((v) => (
+                                  <span key={v.id} className="platform-tag">{v.platform.toUpperCase()}</span>
+                                ))
+                              ) : (
+                                <span className="platform-tag">ALL</span>
+                              )}
+                            </div>
+                          </td>
+                          <td style={{ whiteSpace: "nowrap" }}>{dateLabel(post.scheduled_at)}</td>
+                          <td style={{ whiteSpace: "nowrap" }}>{dateLabel(post.created_at)}</td>
+                          <td style={{ textAlign: "right" }}>
+                            <div style={{ display: "inline-flex", gap: "6px" }}>
+                              <button
+                                className="action-btn-small btn-history"
+                                onClick={() => loadPostIntoEditor(post)}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                className="action-btn-small btn-history"
+                                onClick={() => void handleDuplicatePost(post.id)}
+                                title="Duplicate post"
+                              >
+                                Duplicate
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
@@ -1188,7 +1249,34 @@ export default function Home() {
                     : "Compose once, tailor per platform, and schedule across X, LinkedIn, Instagram, Facebook, and YouTube."}
                 </p>
               </div>
-              <div style={{ display: "flex", gap: "10px" }}>
+              <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={async () => {
+                    try {
+                      setPostNotice("Generating 1080×1350 graphic & platform metadata…");
+                      const res = await fetch("/api/studio/generate", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          topic: newTitle.trim() || "Three essentials of a good business website",
+                          createDraft: true,
+                          platforms: selectedPlatforms.length > 0 ? selectedPlatforms : ["instagram"],
+                        }),
+                      });
+                      const d = await res.json();
+                      if (!res.ok || !d.ok) throw new Error(d.error || "Graphic generation failed");
+                      if (d.post) loadPostIntoEditor(d.post);
+                      await refreshMedia();
+                      setPostNotice(`✓ Generated ${d.width}×${d.height} graphic & platform metadata (Saved to Media Library).`);
+                    } catch (err: any) {
+                      setPostNotice(`Error: ${err?.message || "Generation failed"}`);
+                    }
+                  }}
+                >
+                  ✦ Generate Graphic &amp; Metadata
+                </button>
                 {editingPostId && (
                   <>
                     <button className="btn-secondary" onClick={() => void handleViewHistory(editingPostId)}>
@@ -1400,7 +1488,7 @@ export default function Home() {
                         {attachedMediaObjects.map((m) => (
                           <div key={m.id} className="media-chip">
                             {m.mime_type.startsWith("image/") ? (
-                              <img src={`/api/media/serve/${m.file_name}`} alt="" className="media-chip-thumb" />
+                              <img src={m.url || `/api/media/serve/${m.file_name}`} alt="" className="media-chip-thumb" />
                             ) : (
                               <div className="media-chip-thumb" style={{ display: "grid", placeItems: "center", fontSize: "14px" }}>🎬</div>
                             )}
@@ -1550,7 +1638,7 @@ export default function Home() {
                       <div style={{ marginTop: "12px", borderRadius: "8px", overflow: "hidden", border: "1px solid #e2e8f0" }}>
                         {attachedMediaObjects[0].mime_type.startsWith("image/") ? (
                           <img
-                            src={`/api/media/serve/${attachedMediaObjects[0].file_name}`}
+                            src={attachedMediaObjects[0].url || `/api/media/serve/${attachedMediaObjects[0].file_name}`}
                             alt=""
                             style={{ width: "100%", maxHeight: "180px", objectFit: "cover" }}
                           />
@@ -1575,8 +1663,43 @@ export default function Home() {
           </div>
         )}
 
+        {/* SECTION: CREATE CONTENT (UNIFIED CREATION STUDIO) */}
+        {active === "Create Content" && (
+          <div className="content-wrap">
+            <div className="welcome-row">
+              <div>
+                <div className="eyebrow">UNIFIED CREATION STUDIO · 3-STEP WORKFLOW</div>
+                <h1>Create Content<span>.</span></h1>
+                <p>Choose Research-based, Direct Prompt, or Visual Creation — with dynamic company brand logo support.</p>
+              </div>
+              <button type="button" className="btn-secondary" onClick={() => { resetEditor(); setActive("Content Studio"); }}>
+                Classic Post Editor
+              </button>
+            </div>
+            <CreationStudio
+              businessProfileId=""
+              onRefreshFeed={() => {
+                void refreshPosts();
+                void refreshMedia();
+                void refreshHealth();
+              }}
+            />
+          </div>
+        )}
+
+        {/* SECTION: DAILY CONTENT MANAGER */}
+        {active === "Daily Content" && (
+          <DailyContentManager
+            onRefreshDashboard={() => {
+              void refreshPosts();
+              void refreshMedia();
+              void refreshJobs();
+            }}
+          />
+        )}
+
         {/* SECTION: PUBLISHING CALENDAR */}
-        {active === "Publishing Calendar" && (
+        {(active === "Publishing Calendar" || active === "Calendar & Publishing") && (
           <div className="content-wrap">
             <div className="welcome-row">
               <div>
@@ -1605,15 +1728,53 @@ export default function Home() {
 
             <div className="calendar-wrap">
               <div className="calendar-top" style={{ flexWrap: "wrap", gap: "12px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <h2 style={{ margin: 0, fontSize: "16px" }}>November 2026</h2>
+                <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+                  <div style={{ display: "inline-flex", gap: "4px" }}>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: "5px 10px", fontSize: "12px" }}
+                      onClick={() => setCalendarCursor((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
+                      aria-label="Previous month"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: "5px 10px", fontSize: "11px" }}
+                      onClick={() => { setCalendarCursor(new Date()); setCalendarView("DAY"); }}
+                    >
+                      Today
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: "5px 10px", fontSize: "11px" }}
+                      onClick={() => { setCalendarCursor(new Date(Date.now() + 86400_000)); setCalendarView("DAY"); }}
+                    >
+                      Tomorrow
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: "5px 10px", fontSize: "12px" }}
+                      onClick={() => setCalendarCursor((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
+                      aria-label="Next month"
+                    >
+                      →
+                    </button>
+                  </div>
+                  <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 700 }}>
+                    {calendarCursor.toLocaleString("en-US", { month: "long", year: "numeric" })}
+                  </h2>
                   <span className="badge active">Timezone: UTC+05:30</span>
                 </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                   {/* Platform Filter */}
                   <select
-                    className="form-select"
-                    style={{ padding: "4px 8px", fontSize: "11px" }}
+                    className="filter-select"
+                    style={{ minWidth: "140px", padding: "6px 10px", fontSize: "12px" }}
                     value={calendarPlatformFilter}
                     onChange={(e) => setCalendarPlatformFilter(e.target.value)}
                   >
@@ -1627,8 +1788,8 @@ export default function Home() {
                   {(["ALL", "SCHEDULED", "DRAFT", "PUBLISHED"] as const).map((filter) => (
                     <button
                       key={filter}
-                      className={`btn-secondary ${postFilter === filter ? "active" : ""}`}
-                      style={{ padding: "6px 12px", fontSize: "10px" }}
+                      type="button"
+                      className={`filter-pill ${postFilter === filter ? "active" : ""}`}
                       onClick={() => setPostFilter(filter)}
                     >
                       {filter}
@@ -1638,50 +1799,68 @@ export default function Home() {
               </div>
 
               {/* View 1: Month View */}
-              {calendarView === "MONTH" && (
-                <>
-                  <div className="calendar-days-header">
-                    <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
-                  </div>
-                  <div className="calendar-grid-cells">
-                    {Array.from({ length: 35 }).map((_, i) => {
-                      const dayNum = i + 1;
-                      if (dayNum > 30) {
-                        return <div key={i} className="calendar-day-cell" style={{ opacity: 0.3 }} />;
-                      }
-                      const matchingPosts = posts.filter((p) => {
-                        if (calendarPlatformFilter !== "ALL") {
-                          const hasPlatform = p.variants?.some((v) => v.platform === calendarPlatformFilter);
-                          if (!hasPlatform) return false;
-                        }
-                        if (!p.scheduled_at) return false;
-                        const d = new Date(p.scheduled_at);
-                        return d.getDate() === dayNum;
-                      });
+              {calendarView === "MONTH" && (() => {
+                const year = calendarCursor.getFullYear();
+                const month = calendarCursor.getMonth();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const firstWeekday = new Date(year, month, 1).getDay();
+                const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
 
-                      return (
-                        <div key={i} className={`calendar-day-cell current-month ${dayNum === 24 ? "today" : ""}`}>
-                          <span className="calendar-day-num">{dayNum}</span>
-                          {matchingPosts.map((mp) => (
-                            <div
-                              key={mp.id}
-                              className={`calendar-event-pill ${mp.status === "PUBLISHED" ? "published" : ""}`}
-                              onClick={() => {
-                                setRescheduleTarget(mp);
-                                setRescheduleDateInput(mp.scheduled_at ? mp.scheduled_at.substring(0, 16) : "");
-                                setShowRescheduleModal(true);
-                              }}
-                              title="Click to view / reschedule"
-                            >
-                              {mp.title}
+                return (
+                  <>
+                    <div className="calendar-days-header">
+                      <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+                    </div>
+                    <div className="calendar-grid-cells">
+                      {Array.from({ length: totalCells }).map((_, i) => {
+                        const dayNum = i - firstWeekday + 1;
+                        if (dayNum < 1 || dayNum > daysInMonth) {
+                          return <div key={i} className="calendar-day-cell" style={{ opacity: 0.35 }} />;
+                        }
+                        const matchingPosts = posts.filter((p) => {
+                          if (postFilter !== "ALL" && p.status !== postFilter) return false;
+                          if (calendarPlatformFilter !== "ALL") {
+                            const hasPlatform = p.variants?.some((v) => v.platform === calendarPlatformFilter);
+                            if (!hasPlatform) return false;
+                          }
+                          if (!p.scheduled_at) return false;
+                          const d = new Date(p.scheduled_at);
+                          return d.getFullYear() === year && d.getMonth() === month && d.getDate() === dayNum;
+                        });
+
+                        const isToday = year === 2026 && month === 10 && dayNum === 25;
+
+                        return (
+                          <div key={i} className={`calendar-day-cell current-month ${isToday ? "today" : ""}`}>
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                              <span className="calendar-day-num">{dayNum}</span>
+                              {matchingPosts.length > 0 && (
+                                <span style={{ fontSize: "9px", fontWeight: 700, color: "var(--accent)" }}>
+                                  {matchingPosts.length}
+                                </span>
+                              )}
                             </div>
-                          ))}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
+                            {matchingPosts.map((mp) => (
+                              <div
+                                key={mp.id}
+                                className={`calendar-event-pill ${mp.status === "PUBLISHED" ? "published" : ""}`}
+                                onClick={() => {
+                                  setRescheduleTarget(mp);
+                                  setRescheduleDateInput(mp.scheduled_at ? mp.scheduled_at.substring(0, 16) : "");
+                                  setShowRescheduleModal(true);
+                                }}
+                                title={`${mp.title} (${mp.status}) — Click to reschedule`}
+                              >
+                                {mp.title}
+                              </div>
+                            ))}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
 
               {/* View 2: Week View */}
               {calendarView === "WEEK" && (
@@ -1767,7 +1946,7 @@ export default function Home() {
         )}
 
         {/* SECTION: PUBLISHING QUEUE */}
-        {active === "Publishing Queue" && (
+        {(active === "Publishing Queue" || active === "Calendar & Publishing") && (
           <div className="content-wrap">
             <div className="welcome-row">
               <div>
@@ -1776,6 +1955,24 @@ export default function Home() {
                 <p>Monitor real-time worker leases, scheduled release jobs, retry attempts, and provider deliveries.</p>
               </div>
               <div style={{ display: "flex", gap: "10px" }}>
+                <button
+                  type="button"
+                  className={emergencyStopActive ? "primary-button" : "btn-secondary"}
+                  onClick={async () => {
+                    const next = !emergencyStopActive;
+                    const res = await fetch("/api/publishing/emergency-stop", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ active: next, reason: next ? "User emergency stop" : "" }),
+                    });
+                    if (res.ok) {
+                      setEmergencyStopActive(next);
+                      setQueueNotice(next ? "⛔ Emergency Stop Publishing ACTIVE — unclaimed local jobs paused." : "✓ Publishing resumed.");
+                    }
+                  }}
+                >
+                  {emergencyStopActive ? "Resume Publishing" : "⛔ Stop Publishing"}
+                </button>
                 <button className="btn-secondary" onClick={() => { void refreshJobs(); void refreshWorkerStatus(); }}>
                   ↻ Refresh Queue
                 </button>
@@ -1791,7 +1988,7 @@ export default function Home() {
 
             {/* Publishing Mode Banner */}
             {publishingMode === "live" ? (
-              <div className="mock-provider-banner" style={{ borderColor: "#10b981", background: "rgba(16, 185, 129, 0.08)" }}>
+              <div className="mock-provider-banner live-banner">
                 <span className="mock-badge" style={{ background: "#059669", color: "#fff" }}>LIVE MODE ACTIVE</span>
                 <span>
                   Publishing Engine is running in <strong>LIVE MODE</strong>. Jobs dispatch exclusively through registered real social platform adapters. Mock fallback is disabled.
@@ -1801,13 +1998,13 @@ export default function Home() {
               <div className="mock-provider-banner">
                 <span className="mock-badge">MOCK MODE ACTIVE</span>
                 <span>
-                  Milestone 3 is running in isolated development mode. All scheduled jobs execute through deterministic <strong>MockPublishingProvider</strong> without calling external social APIs. Real platform adapters will follow in Milestone 4.
+                  Running in isolated development mode. Scheduled jobs execute through deterministic <strong>MockPublishingProvider</strong> without calling external social APIs.
                 </span>
               </div>
             )}
 
             {/* Queue Telemetry Cards */}
-            <div className="overview-stats-grid" style={{ marginBottom: "24px" }}>
+            <div className="overview-stats-grid five-col" style={{ marginBottom: "20px" }}>
               <div className="stat-card">
                 <div className="stat-label">QUEUED JOBS</div>
                 <div className="stat-value">{jobStats.QUEUED || 0}</div>
@@ -1852,9 +2049,9 @@ export default function Home() {
               </div>
               <select
                 className="filter-select"
+                aria-label="Filter jobs by platform"
                 value={jobPlatformFilter}
                 onChange={(e) => setJobPlatformFilter(e.target.value)}
-                style={{ background: "#0f172a", color: "#f8fafc", border: "1px solid #334155", borderRadius: "6px", padding: "6px 12px" }}
               >
                 <option value="ALL">All Platforms</option>
                 <option value="x">X (Twitter)</option>
@@ -1978,6 +2175,31 @@ export default function Home() {
                                 >
                                   Attempts
                                 </button>
+                                {job.platform === "instagram" && (
+                                  <button
+                                    className="action-btn-small"
+                                    style={{ background: "#0284c7", color: "#fff" }}
+                                    onClick={async () => {
+                                      const res = await fetch("/api/daily-content/chromium-handoff", {
+                                        method: "POST",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ postId: job.post_id }),
+                                      });
+                                      const data = await res.json();
+                                      if (data.ok) {
+                                        void navigator.clipboard?.writeText(data.captionWithHashtags || "");
+                                        setQueueNotice(
+                                          `Chromium handoff ready for @${data.browserStatus?.expectedUsername} (${data.browserStatus?.state}). Caption copied; upload ${data.localFilePaths?.[0] || "media"} in Instagram Create.`
+                                        );
+                                      } else {
+                                        setQueueNotice(`Chromium handoff error: ${data.error}`);
+                                      }
+                                    }}
+                                    title="Open persistent Chromium (@rameshgaytonde7) for manual Instagram upload"
+                                  >
+                                    Publish via Chromium
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -2039,23 +2261,57 @@ export default function Home() {
               </div>
             )}
 
+            <div style={{ marginBottom: "20px" }}>
+              <InstagramBrowserCard
+                hermesConnected={hermesConnected}
+                onOpenWorkspace={() => setActive("AI Growth Intelligence")}
+                showControls={true}
+              />
+            </div>
+
+            <div style={{ marginBottom: "20px" }}>
+              <GeminiBrowserCard />
+            </div>
+
+            <div style={{ marginBottom: "20px" }}>
+              <ChatGPTBrowserCard />
+            </div>
+
             <div className="cards-grid">
               {availablePlatforms.map((p) => {
                 const platformAccounts = accounts.filter((a) => a.platform === p.id && a.status !== "DISCONNECTED");
                 const primaryAccount = platformAccounts[0] ?? null;
-                const isMetaLive = p.id === "instagram" || p.id === "facebook";
+                const isXDisabled = p.id === "x";
+                const isOAuthSupported = !isXDisabled;
                 const isConfigured =
                   p.id === "instagram"
                     ? oauthConfigured.instagram
                     : p.id === "facebook"
                     ? oauthConfigured.facebook
+                    : p.id === "youtube"
+                    ? oauthConfigured.youtube
+                    : p.id === "linkedin"
+                    ? oauthConfigured.linkedin
                     : false;
+                const missingKeys = missingEnvVars[p.id] ?? [];
 
-                const statusBadgeClass = primaryAccount
+                const statusBadgeClass = isXDisabled
+                  ? "badge draft"
+                  : primaryAccount
                   ? primaryAccount.status === "ACTIVE"
                     ? "badge scheduled"
                     : "badge failed"
                   : "badge disconnected";
+
+                const publishingCapability = isXDisabled
+                  ? "Disabled (X API disabled)"
+                  : primaryAccount && primaryAccount.status === "ACTIVE"
+                  ? p.id === "youtube"
+                    ? "Video Upload Ready"
+                    : "Post & Media Ready"
+                  : isConfigured
+                  ? "Ready after OAuth connect"
+                  : "Credentials needed";
 
                 return (
                   <div key={p.id} className="account-card-full" data-testid={`account-card-${p.id}`}>
@@ -2069,32 +2325,38 @@ export default function Home() {
                               style={{ width: "36px", height: "36px", borderRadius: "8px", objectFit: "cover" }}
                             />
                           ) : (
-                            <div className={`account-platform-icon ${p.iconClass}`}>{p.id.toUpperCase().charAt(0)}</div>
+                            <div className={`account-platform-icon ${p.iconClass}`}>
+                              <PlatformLogo platform={p.id} size={18} />
+                            </div>
                           )}
                           <div>
                             <strong>{primaryAccount ? primaryAccount.accountName : p.label}</strong>
-                            <span style={{ display: "block", fontSize: "11px", color: "#64748b" }}>
-                              {primaryAccount
+                            <span style={{ display: "block", fontSize: "11px", color: "var(--muted)" }}>
+                              {isXDisabled
+                                ? "Disabled by workspace policy"
+                                : primaryAccount
                                 ? `${primaryAccount.accountHandle} · ${primaryAccount.accountType || "Account"}`
-                                : isMetaLive
-                                ? "Official Meta API"
-                                : "Milestone 5+ Adapter"}
+                                : p.id === "instagram" || p.id === "facebook"
+                                ? "Official Meta Graph API"
+                                : p.id === "youtube"
+                                ? "Google OAuth 2.0 · YouTube Data API v3"
+                                : "LinkedIn OAuth 2.0"}
                             </span>
                           </div>
                         </div>
                         <span className={statusBadgeClass}>
-                          {primaryAccount ? primaryAccount.status : "Disconnected"}
+                          {isXDisabled ? "Disabled" : primaryAccount ? primaryAccount.status : "Disconnected"}
                         </span>
                       </div>
 
                       {primaryAccount ? (
                         <div className="account-meta-list">
                           <div className="account-meta-item">
-                            <span>External ID</span>
+                            <span>Account ID</span>
                             <strong>{primaryAccount.externalAccountId || "—"}</strong>
                           </div>
                           <div className="account-meta-item">
-                            <span>Token Health</span>
+                            <span>Token Expiry / Health</span>
                             <strong
                               style={{
                                 color:
@@ -2106,10 +2368,13 @@ export default function Home() {
                               }}
                             >
                               {primaryAccount.tokenHealth}
+                              {primaryAccount.tokenExpiresAt
+                                ? ` (${new Date(primaryAccount.tokenExpiresAt).toLocaleDateString()})`
+                                : ""}
                             </strong>
                           </div>
                           <div className="account-meta-item">
-                            <span>Last Verified</span>
+                            <span>Last Sync</span>
                             <strong>
                               {primaryAccount.lastVerifiedAt
                                 ? new Date(primaryAccount.lastVerifiedAt).toLocaleString()
@@ -2117,7 +2382,11 @@ export default function Home() {
                             </strong>
                           </div>
                           <div className="account-meta-item">
-                            <span>Granted Scopes</span>
+                            <span>Publishing</span>
+                            <strong style={{ color: "var(--green)" }}>{publishingCapability}</strong>
+                          </div>
+                          <div className="account-meta-item">
+                            <span>Permissions</span>
                             <strong style={{ fontSize: "10px" }}>
                               {primaryAccount.scopes.length > 0 ? primaryAccount.scopes.join(", ") : "None"}
                             </strong>
@@ -2133,19 +2402,45 @@ export default function Home() {
                           <div className="account-meta-item"><span>Max Character Limit</span><strong>{p.limit.toLocaleString()}</strong></div>
                           <div className="account-meta-item">
                             <span>OAuth Flow</span>
-                            <strong>{p.id === "instagram" ? "Instagram Login" : p.id === "facebook" ? "Facebook Page OAuth" : "OAuth 2.0 PKCE"}</strong>
+                            <strong>
+                              {isXDisabled
+                                ? "Disabled"
+                                : p.id === "instagram"
+                                ? "Instagram Login"
+                                : p.id === "facebook"
+                                ? "Facebook Page OAuth"
+                                : p.id === "youtube"
+                                ? "Google OAuth 2.0 PKCE"
+                                : "LinkedIn OAuth 2.0"}
+                            </strong>
                           </div>
                           <div className="account-meta-item"><span>Token Storage</span><strong>AES-256-GCM (Server-Only)</strong></div>
+                          <div className="account-meta-item"><span>Publishing</span><strong>{publishingCapability}</strong></div>
                           <div className="account-meta-item">
                             <span>OAuth Config</span>
-                            <strong>{isMetaLive ? (isConfigured ? "Ready" : "Env Keys Needed") : "Planned"}</strong>
+                            <strong style={{ color: isXDisabled ? "var(--muted)" : isConfigured ? "var(--green)" : "var(--amber)" }}>
+                              {isXDisabled ? "Disabled" : isConfigured ? "Configured" : "Env Keys Needed"}
+                            </strong>
                           </div>
+                          {!isXDisabled && !isConfigured && missingKeys.length > 0 && (
+                            <div style={{ marginTop: "6px", padding: "8px 10px", background: "var(--amber-soft)", border: "1px solid #fde68a", borderRadius: "7px", fontSize: "10.5px", color: "#92400e" }}>
+                              Set <code>{missingKeys.join(", ")}</code> in <code>.env.local</code> to enable OAuth.
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
 
-                    {primaryAccount ? (
-                      <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
+                    {isXDisabled ? (
+                      <button
+                        className="btn-secondary"
+                        style={{ width: "100%", opacity: 0.65 }}
+                        disabled
+                      >
+                        X API Disabled by Policy
+                      </button>
+                    ) : primaryAccount ? (
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                         <button
                           className="btn-secondary"
                           style={{ flex: 1 }}
@@ -2154,7 +2449,7 @@ export default function Home() {
                         >
                           {accountActionId === primaryAccount.id ? "Checking…" : "Verify / Refresh"}
                         </button>
-                        {isMetaLive && (
+                        {isOAuthSupported && (
                           <a
                             href={`/api/auth/${p.id}/connect`}
                             className="btn-secondary"
@@ -2172,22 +2467,14 @@ export default function Home() {
                           Disconnect
                         </button>
                       </div>
-                    ) : isMetaLive ? (
+                    ) : (
                       <a
                         href={`/api/auth/${p.id}/connect`}
                         className="btn-primary"
-                        style={{ display: "block", width: "100%", marginTop: "12px", textAlign: "center", textDecoration: "none" }}
+                        style={{ display: "block", width: "100%", textAlign: "center", textDecoration: "none" }}
                       >
                         Connect {p.label} Account ↗
                       </a>
-                    ) : (
-                      <button
-                        className="btn-secondary"
-                        style={{ width: "100%", marginTop: "12px", opacity: 0.7 }}
-                        disabled
-                      >
-                        {p.label} Adapter Planned
-                      </button>
                     )}
                   </div>
                 );
@@ -2201,144 +2488,17 @@ export default function Home() {
           <div className="content-wrap">
             <div className="welcome-row">
               <div>
-                <div className="eyebrow">ASSET REPOSITORY</div>
+                <div className="eyebrow">ASSET REPOSITORY · TRASH &amp; RESTORE</div>
                 <h1>Media Library<span>.</span></h1>
-                <p>Upload, organize, and inspect images and videos with automatic MIME verification and SHA-256 deduplication.</p>
+                <p>Search, filter, preview, rename, download, and safely manage media assets with dependency protection.</p>
               </div>
-              <button
-                className="primary-button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploadingMedia}
-              >
-                {uploadingMedia ? "Uploading…" : "+ Upload Media Assets ↗"}
-              </button>
             </div>
-
-            {mediaNotice && (
-              <div
-                style={{
-                  background: mediaNotice.startsWith("✓") ? "#ecfdf5" : "#fef2f2",
-                  border: `1px solid ${mediaNotice.startsWith("✓") ? "#a7f3d0" : "#fecaca"}`,
-                  padding: "12px 16px",
-                  borderRadius: "8px",
-                  marginBottom: "20px",
-                  color: mediaNotice.startsWith("✓") ? "#065f46" : "#991b1b",
-                  fontSize: "12px",
-                  fontWeight: 500,
-                }}
-              >
-                {mediaNotice}
-              </div>
-            )}
-
-            {/* Hidden File Input */}
-            <input
-              type="file"
-              ref={fileInputRef}
-              style={{ display: "none" }}
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime"
-              onChange={(e) => void handleFileUpload(e.target.files)}
-            />
-
-            {/* Drag & Drop Upload Zone */}
-            <div
-              className="dropzone-area"
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                if (e.dataTransfer.files) void handleFileUpload(e.dataTransfer.files);
+            <MediaLibraryView
+              onHealthRefresh={() => {
+                void refreshMedia();
+                void refreshHealth();
               }}
-            >
-              <div style={{ fontSize: "36px", marginBottom: "10px" }}>📁</div>
-              <h3 style={{ margin: "0 0 6px", fontSize: "14px", fontWeight: 700 }}>
-                Drag and drop media files here, or browse
-              </h3>
-              <p style={{ fontSize: "11px", color: "#64748b", margin: "0 auto 12px", maxWidth: "460px" }}>
-                Supports JPG, PNG, WebP, GIF, and MP4 up to 512MB. Validated via magic byte verification.
-              </p>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
-              >
-                Browse Local Files
-              </button>
-            </div>
-
-            {/* Media Search & Filter Bar */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "24px", flexWrap: "wrap", gap: "12px" }}>
-              <div style={{ display: "flex", gap: "8px" }}>
-                {(["ALL", "image", "video"] as const).map((filter) => (
-                  <button
-                    key={filter}
-                    className={`btn-secondary ${mediaFilter === filter ? "active" : ""}`}
-                    style={{ padding: "6px 14px", fontSize: "11px" }}
-                    onClick={() => setMediaFilter(filter)}
-                  >
-                    {filter === "ALL" ? "All Files" : filter === "image" ? "Images" : "Videos"}
-                  </button>
-                ))}
-              </div>
-              <div style={{ display: "flex", gap: "8px" }}>
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Search assets by name or tag…"
-                  style={{ width: "240px", padding: "6px 12px" }}
-                  value={mediaSearch}
-                  onChange={(e) => setMediaSearch(e.target.value)}
-                />
-                <button className="btn-secondary" onClick={() => void refreshMedia()}>Filter ↻</button>
-              </div>
-            </div>
-
-            {/* Media Grid */}
-            <div className="media-grid">
-              {mediaLoading ? (
-                <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "40px", color: "#64748b" }}>
-                  Loading media assets…
-                </div>
-              ) : mediaItems.length === 0 ? (
-                <div style={{ gridColumn: "1 / -1", textAlign: "center", padding: "40px", color: "#64748b" }}>
-                  No media assets uploaded yet. Drag and drop files above to start.
-                </div>
-              ) : (
-                mediaItems.map((item) => (
-                  <div key={item.id} className="media-card">
-                    <div className="media-thumb-wrap">
-                      {item.mime_type.startsWith("image/") ? (
-                        <img src={`/api/media/serve/${item.file_name}`} alt="" className="media-thumb" />
-                      ) : (
-                        <div style={{ fontSize: "36px", color: "#6366f1" }}>🎬</div>
-                      )}
-                    </div>
-                    <div className="media-info">
-                      <div className="media-title" title={item.file_name}>{item.file_name}</div>
-                      <div className="media-meta-row">
-                        <span>{formatBytes(item.file_size_bytes)}</span>
-                        <span className="badge draft">{item.mime_type.split("/")[1].toUpperCase()}</span>
-                      </div>
-                      <div className="media-meta-row" style={{ marginTop: "4px" }}>
-                        <span className={`badge ${item.usage_count > 0 ? "scheduled" : "draft"}`}>
-                          {item.usage_count} in use
-                        </span>
-                        <button
-                          className="btn-secondary"
-                          style={{ padding: "3px 8px", fontSize: "10px", color: "#dc2626" }}
-                          onClick={() => void handleDeleteMedia(item.id, item.usage_count)}
-                          title="Delete media"
-                        >
-                          🗑
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
+            />
           </div>
         )}
 
@@ -2447,8 +2607,11 @@ export default function Home() {
           </div>
         )}
 
-        {/* SECTION: AI GROWTH INTELLIGENCE */}
-        {active === "AI Growth Intelligence" && (
+        {/* SECTION: ANALYTICS */}
+        {active === "Analytics" && <AnalyticsView />}
+
+        {/* SECTION: AI GROWTH INTELLIGENCE / RESEARCH / IDEAS */}
+        {(active === "AI Growth Intelligence" || active === "Research" || active === "Ideas & Opportunities") && (
           <GrowthIntelligenceView
             onDraftCreated={(createdPost) => {
               void refreshPosts();
@@ -2565,7 +2728,7 @@ export default function Home() {
                       >
                         <div style={{ height: "80px", background: "#f1f5f9", display: "grid", placeItems: "center", overflow: "hidden", borderRadius: "4px" }}>
                           {m.mime_type.startsWith("image/") ? (
-                            <img src={`/api/media/serve/${m.file_name}`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            <img src={m.url || `/api/media/serve/${m.file_name}`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                           ) : (
                             <div style={{ fontSize: "24px" }}>🎬</div>
                           )}
@@ -2828,8 +2991,8 @@ export default function Home() {
 
               <div className="form-group" style={{ marginBottom: "16px" }}>
                 <label className="form-label">Resolution Action</label>
-                <div style={{ display: "flex", gap: "12px", marginTop: "6px" }}>
-                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "#f8fafc", cursor: "pointer" }}>
+                <div style={{ display: "flex", gap: "16px", marginTop: "6px", flexWrap: "wrap" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "var(--ink)", cursor: "pointer" }}>
                     <input
                       type="radio"
                       name="reconcileAction"
@@ -2838,7 +3001,7 @@ export default function Home() {
                     />
                     Confirm Succeeded (Post Exists Remotely)
                   </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "#f8fafc", cursor: "pointer" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "13px", color: "var(--ink)", cursor: "pointer" }}>
                     <input
                       type="radio"
                       name="reconcileAction"

@@ -11,6 +11,7 @@ import type {
   VideoProjectRecord,
 } from "@/lib/video/types";
 import type { TrendReportItem } from "@/lib/growth/types";
+import { AutoVideoCreatorSection } from "./AutoVideoCreatorSection";
 
 type VideoTab =
   | "Create New Video"
@@ -309,19 +310,27 @@ export function VideoStudioView({
       )}
 
       {/* 12 Video Studio Navigation Tabs */}
-      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "20px" }}>
+      <div className="tab-bar" style={{ marginBottom: "18px" }}>
         {VIDEO_TABS.map((tab) => (
           <button
             key={tab}
             type="button"
-            className={activeTab === tab ? "btn-primary" : "btn-secondary"}
-            style={{ padding: "6px 12px", fontSize: "11px" }}
+            className={`tab-btn ${activeTab === tab ? "active" : ""}`}
             onClick={() => setActiveTab(tab)}
           >
             {tab}
           </button>
         ))}
       </div>
+
+      {activeTab === "Create New Video" && (
+        <AutoVideoCreatorSection
+          brandProfiles={brandProfiles}
+          trends={trends}
+          onDraftSentToStudio={onDraftSentToStudio}
+          onVideoCompleted={() => void refreshOverview()}
+        />
+      )}
 
       {/* TAB: CREATE NEW VIDEO / AI VIDEO PRODUCER */}
       {(activeTab === "Create New Video" || activeTab === "AI Video Producer") && (
@@ -375,9 +384,42 @@ export function VideoStudioView({
               <input type="number" min={4} max={90} className="form-input" value={durationSeconds} onChange={(e) => setDurationSeconds(Number(e.target.value))} />
             </div>
           </div>
-          <div style={{ marginTop: "14px", display: "flex", gap: "10px" }}>
+          <div style={{ marginTop: "14px", display: "flex", gap: "10px", flexWrap: "wrap" }}>
             <button className="primary-button" disabled={busy || brandProfiles.length === 0} onClick={() => void handleCreateVideo()}>
               {busy ? "Producing…" : "✦ Produce Video Brief & Bang Motion Composition"}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy || brandProfiles.length === 0}
+              onClick={async () => {
+                const brandId = brandProfiles[0]?.id;
+                if (!brandId) return;
+                setBusy(true);
+                try {
+                  const res = await fetch("/api/gemini/jobs", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      businessProfileId: brandId,
+                      jobType: "VIDEO",
+                      topicOverride: undefined,
+                      durationSeconds: Math.min(8, durationSeconds || 8),
+                      openBrowser: true,
+                    }),
+                  });
+                  const data = await res.json();
+                  setNotice(
+                    data.ok
+                      ? `Gemini video job queued (${data.job.status}). Generate & download in Gemini Chromium, then import in Daily Content -> Gemini Queue.`
+                      : `Gemini video error: ${data.error}`
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              ✦ Generate Video with Gemini (Browser)
             </button>
           </div>
         </div>

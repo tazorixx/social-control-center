@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { InstagramIntelligencePanel } from "./InstagramIntelligencePanel";
 import type {
   CommunityReportItem,
   CompetitorReportItem,
@@ -15,6 +16,7 @@ import type {
 
 type GrowthTab =
   | "Trending Now"
+  | "Instagram Intelligence"
   | "Viral Content Research"
   | "Instagram Trends"
   | "Facebook Research"
@@ -29,6 +31,7 @@ type GrowthTab =
 
 const GROWTH_TABS: GrowthTab[] = [
   "Trending Now",
+  "Instagram Intelligence",
   "Viral Content Research",
   "Instagram Trends",
   "Facebook Research",
@@ -328,9 +331,9 @@ export function GrowthIntelligenceView({
       )}
 
       {/* Control Bar: Niche, Audience, Filters */}
-      <div className="surface-card" style={{ marginBottom: "20px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "12px" }}>
-          <div>
+      <div className="surface-card" style={{ marginBottom: "18px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
+          <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Business Niche / Topic</label>
             <input
               type="text"
@@ -340,7 +343,7 @@ export function GrowthIntelligenceView({
               placeholder="e.g. SaaS, Fitness, Local Bakery"
             />
           </div>
-          <div>
+          <div className="form-group" style={{ marginBottom: 0 }}>
             <label className="form-label">Target Audience</label>
             <input
               type="text"
@@ -350,10 +353,23 @@ export function GrowthIntelligenceView({
               placeholder="e.g. Small business owners"
             />
           </div>
-          <div>
-            <label className="form-label">Platform Filter</label>
-            <select
+          <div className="form-group" style={{ marginBottom: 0 }}>
+            <label className="form-label">Search & Format</label>
+            <input
+              type="text"
               className="form-input"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Filter trends, topics, or hooks…"
+            />
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center", justifyContent: "space-between", marginTop: "14px", paddingTop: "14px", borderTop: "1px solid var(--line-subtle)" }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+            <select
+              className="filter-select"
+              aria-label="Platform Filter"
               value={selectedPlatform}
               onChange={(e) => setSelectedPlatform(e.target.value as GrowthPlatform | "ALL")}
             >
@@ -363,11 +379,9 @@ export function GrowthIntelligenceView({
               <option value="youtube">YouTube</option>
               <option value="linkedin">LinkedIn</option>
             </select>
-          </div>
-          <div>
-            <label className="form-label">Trend Status</label>
             <select
-              className="form-input"
+              className="filter-select"
+              aria-label="Trend Status"
               value={saturationFilter}
               onChange={(e) => setSaturationFilter(e.target.value)}
             >
@@ -378,52 +392,45 @@ export function GrowthIntelligenceView({
               <option value="DECLINING">Declining</option>
             </select>
           </div>
-          <div>
-            <label className="form-label">Format / Search</label>
-            <input
-              type="text"
-              className="form-input"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Filter trends or hooks…"
-            />
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", fontSize: "12px", color: "var(--green)", fontWeight: 600 }}>
+            <span>Spend: ₹0.00 (${overview.costSummary.totalCostUsd.toFixed(2)})</span>
+            <span style={{ color: "var(--muted)" }}>·</span>
+            <span style={{ color: "var(--ink-secondary)" }}>Cache Hits: {overview.costSummary.cachedRuns}</span>
           </div>
         </div>
 
-        <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap", alignItems: "center" }}>
-          <span style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>Run Modular Agent:</span>
-          <button className="btn-secondary" disabled={running} onClick={() => void handleRunSingleAgent("trend-discovery")}>
+        <div style={{ display: "flex", gap: "8px", marginTop: "12px", paddingTop: "12px", borderTop: "1px solid var(--line-subtle)", flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ fontSize: "11px", color: "var(--muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.5px", marginRight: "4px" }}>
+            Modular Agents:
+          </span>
+          <button className="btn-secondary" style={{ padding: "6px 11px", fontSize: "11px" }} disabled={running} onClick={() => void handleRunSingleAgent("trend-discovery")}>
             1. Trends
           </button>
-          <button className="btn-secondary" disabled={running} onClick={() => void handleRunSingleAgent("viral-content")}>
+          <button className="btn-secondary" style={{ padding: "6px 11px", fontSize: "11px" }} disabled={running} onClick={() => void handleRunSingleAgent("viral-content")}>
             2. Viral Patterns
           </button>
-          <button className="btn-secondary" disabled={running} onClick={() => void handleRunSingleAgent("community-research")}>
+          <button className="btn-secondary" style={{ padding: "6px 11px", fontSize: "11px" }} disabled={running} onClick={() => void handleRunSingleAgent("community-research")}>
             3. Communities
           </button>
-          <button className="btn-secondary" disabled={running} onClick={() => void handleRunSingleAgent("hook-strategist")}>
+          <button className="btn-secondary" style={{ padding: "6px 11px", fontSize: "11px" }} disabled={running} onClick={() => void handleRunSingleAgent("hook-strategist")}>
             4. Hook Strategist
           </button>
-          <button className="btn-secondary" disabled={running} onClick={() => void handleRunSingleAgent("growth-strategist", "WEEKLY")}>
+          <button className="btn-secondary" style={{ padding: "6px 11px", fontSize: "11px" }} disabled={running} onClick={() => void handleRunSingleAgent("growth-strategist", "WEEKLY")}>
             6. Weekly Plan
           </button>
-          <button className="btn-secondary" disabled={running} onClick={() => void handleRunSingleAgent("growth-strategist", "MONTHLY")}>
+          <button className="btn-secondary" style={{ padding: "6px 11px", fontSize: "11px" }} disabled={running} onClick={() => void handleRunSingleAgent("growth-strategist", "MONTHLY")}>
             6b. Monthly Plan
           </button>
-          <span style={{ marginLeft: "auto", fontSize: "11px", color: "#059669", fontWeight: 600 }}>
-            Spend: ₹0.00 (${overview.costSummary.totalCostUsd.toFixed(2)}) · Cache Hits: {overview.costSummary.cachedRuns}
-          </span>
         </div>
       </div>
 
       {/* 12 Dashboard Navigation Pills */}
-      <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "20px" }}>
+      <div className="tab-bar" style={{ marginBottom: "18px" }}>
         {GROWTH_TABS.map((tab) => (
           <button
             key={tab}
             type="button"
-            className={activeTab === tab ? "btn-primary" : "btn-secondary"}
-            style={{ padding: "6px 12px", fontSize: "11px" }}
+            className={`tab-btn ${activeTab === tab ? "active" : ""}`}
             onClick={() => setActiveTab(tab)}
           >
             {tab}
@@ -438,33 +445,35 @@ export function GrowthIntelligenceView({
         activeTab === "YouTube Trends" ||
         activeTab === "LinkedIn Trends" ||
         activeTab === "Content Opportunities") && (
+        filteredTrends.length === 0 ? (
+          <div className="surface-card empty-state">
+            <p style={{ margin: 0 }}>
+              No trends found for this filter yet. Click <strong>Run Full Research Pipeline</strong> or <strong>1. Trends</strong> above to fetch live public trend signals.
+            </p>
+          </div>
+        ) : (
         <div className="cards-grid">
-          {filteredTrends.length === 0 ? (
-            <div className="surface-card">
-              <p style={{ fontSize: "13px", color: "#64748b" }}>
-                No trends found for this filter yet. Click <strong>Run Full Research Pipeline</strong> or <strong>1. Trends</strong> above to fetch live public trend signals.
-              </p>
-            </div>
-          ) : (
-            filteredTrends.map((t) => (
+            {filteredTrends.map((t) => (
               <div key={t.id} className="surface-card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "12px" }}>
                 <div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "8px", marginBottom: "8px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
                     <span className="badge scheduled">{t.platform.toUpperCase()} · {t.saturationStatus}</span>
-                    <span style={{ fontSize: "11px", color: "#64748b" }}>Confidence: {Math.round(t.confidenceScore * 100)}%</span>
+                    <span style={{ fontSize: "11px", color: "var(--muted)", fontFamily: "var(--font-mono)" }}>
+                      {Math.round(t.confidenceScore * 100)}% · #{t.id.slice(0, 6)}
+                    </span>
                   </div>
-                  <h3 style={{ fontSize: "15px", marginBottom: "6px" }}>{t.trendName}</h3>
-                  <p style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
+                  <h3 style={{ fontSize: "15px", margin: "0 0 6px", color: "var(--ink)" }}>{t.trendName}</h3>
+                  <p style={{ fontSize: "12px", color: "var(--ink-secondary)", margin: "0 0 8px" }}>
                     <strong>Format:</strong> {t.contentFormat} · <strong>Competition:</strong> {t.competitionLevel}
                   </p>
-                  <p style={{ fontSize: "12px", color: "#334155", marginBottom: "8px" }}>
+                  <p style={{ fontSize: "12px", color: "var(--ink-secondary)", margin: "0 0 8px", lineHeight: 1.5 }}>
                     <strong>Verified Facts:</strong> {t.verifiedObservations.join(" | ")}
                   </p>
-                  <p style={{ fontSize: "12px", color: "#475569", marginBottom: "8px" }}>
+                  <p style={{ fontSize: "12px", color: "var(--muted)", margin: "0 0 8px", lineHeight: 1.5 }}>
                     <strong>Opportunity:</strong> {t.suggestedOpportunity}
                   </p>
-                  <div style={{ fontSize: "11px", color: "#64748b" }}>
-                    Source: <a href={t.evidenceUrl} target="_blank" rel="noreferrer" style={{ color: "#2563eb" }}>{t.sourceName} ↗</a> · Checked: {new Date(t.discoveredAt).toLocaleString()}
+                  <div style={{ fontSize: "11px", color: "var(--muted)" }}>
+                    Source: <a href={t.evidenceUrl} target="_blank" rel="noreferrer" style={{ color: "var(--accent)" }}>{t.sourceName} ↗</a> · Checked: {new Date(t.discoveredAt).toLocaleString()}
                   </div>
                 </div>
                 <button
@@ -483,9 +492,14 @@ export function GrowthIntelligenceView({
                   Create Content From This →
                 </button>
               </div>
-            ))
-          )}
+            ))}
         </div>
+        )
+      )}
+
+      {/* TAB: INSTAGRAM INTELLIGENCE WORKSPACE */}
+      {activeTab === "Instagram Intelligence" && (
+        <InstagramIntelligencePanel onDraftCreated={onDraftCreated} />
       )}
 
       {/* TAB: VIRAL CONTENT RESEARCH */}
@@ -503,6 +517,42 @@ export function GrowthIntelligenceView({
             <button className="btn-primary" disabled={running} onClick={() => void handleRunSingleAgent("viral-content")}>
               Analyze Public Viral Patterns
             </button>
+          </div>
+          <div className="surface-card" style={{ marginBottom: "16px", display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
+            <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)" }}>Auto Video Engine:</span>
+            {[
+              { action: "start", label: "Generate Video Automatically" },
+              { action: "generate_from_reels", label: "Generate From Selected Reels" },
+              { action: "generate_from_trends", label: "Generate From Today's Trends" },
+              { action: "generate_variations", label: "Generate Multiple Variations" },
+              { action: "generate_promo", label: "Generate Business Promotion" },
+              { action: "generate_educational", label: "Generate Educational Reel" },
+            ].map((btn) => (
+              <button
+                key={btn.action}
+                type="button"
+                className="action-btn-small btn-history"
+                disabled={running}
+                onClick={async () => {
+                  const res = await fetch("/api/video/auto", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      action: btn.action,
+                      topic: overview.viralExamples[0]?.topic || "Website development for Indian local businesses",
+                      durationSeconds: 15,
+                      language: "en",
+                    }),
+                  });
+                  const d = await res.json();
+                  if (res.ok && d.ok) {
+                    setNotice(`✓ ${btn.label} started (Job ${d.job?.id?.slice(0, 8) || "queued"}) — rendering MP4 in Video Studio.`);
+                  }
+                }}
+              >
+                {btn.label}
+              </button>
+            ))}
           </div>
           <div className="cards-grid">
             {overview.viralExamples.map((v) => (

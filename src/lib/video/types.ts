@@ -142,6 +142,17 @@ export interface BrandProfileRecord {
   ctaPreferences: string;
   socialProfiles: Record<string, string>;
   approvedMediaIds: string[];
+  location: string;
+  preferredLanguage: VideoLanguage;
+  competitors: string[];
+  productsServices: string[];
+  marketingObjectives: string[];
+  contactInfo: Record<string, string>;
+  approvedOffers: string[];
+  approvedPricing: string[];
+  approvedTestimonials: string[];
+  contentPillars: string[];
+  visualStyle: string;
   isDefault: boolean;
   createdAt: string;
   updatedAt: string;

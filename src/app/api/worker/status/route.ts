@@ -2,10 +2,15 @@ import { NextResponse } from "next/server";
 import { WorkerHealthMonitor } from "@/worker/health";
 import { getPublishingMode } from "@/lib/publishing/provider";
 import { ProviderRegistry } from "@/lib/publishing/provider-registry";
+import { ensureEmbeddedServicesStarted } from "@/lib/worker/embedded";
 
 export async function GET() {
   try {
-    const clusterStatus = WorkerHealthMonitor.getClusterStatus(undefined, 30);
+    let clusterStatus = WorkerHealthMonitor.getClusterStatus(undefined, 30);
+    if (clusterStatus.activeWorkersCount === 0) {
+      await ensureEmbeddedServicesStarted();
+      clusterStatus = WorkerHealthMonitor.getClusterStatus(undefined, 30);
+    }
     const publishingMode = getPublishingMode();
     return NextResponse.json({
       ok: true,

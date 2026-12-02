@@ -8,9 +8,12 @@ export async function GET(req: NextRequest) {
     const typeParam = searchParams.get("type");
     const type = typeParam === "image" || typeParam === "video" ? typeParam : undefined;
     const tag = searchParams.get("tag") ?? undefined;
+    const category = (searchParams.get("category") ?? undefined) as any;
+    const sort = (searchParams.get("sort") ?? undefined) as any;
 
-    const media = MediaService.listMedia({ search, type, tag });
-    return NextResponse.json({ media }, { status: 200 });
+    const media = MediaService.listMedia({ search, type, tag, category, sort });
+    const storageStats = MediaService.getStorageStats();
+    return NextResponse.json({ media, storageStats }, { status: 200 });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to list media assets" },
@@ -36,6 +39,13 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
 
     const altText = (formData.get("altText") as string) || undefined;
+    const widthRaw = formData.get("width") as string | null;
+    const heightRaw = formData.get("height") as string | null;
+    const durationRaw = formData.get("durationSeconds") as string | null;
+    const width = widthRaw && Number.isFinite(Number(widthRaw)) ? Math.round(Number(widthRaw)) : undefined;
+    const height = heightRaw && Number.isFinite(Number(heightRaw)) ? Math.round(Number(heightRaw)) : undefined;
+    const durationSeconds =
+      durationRaw && Number.isFinite(Number(durationRaw)) ? Number(durationRaw) : undefined;
     const tagsRaw = formData.get("tags") as string;
     let tags: string[] | undefined;
     if (tagsRaw) {
@@ -52,6 +62,9 @@ export async function POST(req: NextRequest) {
       mimeType,
       altText,
       tags,
+      width,
+      height,
+      durationSeconds,
     });
 
     return NextResponse.json({ media: record }, { status: 201 });

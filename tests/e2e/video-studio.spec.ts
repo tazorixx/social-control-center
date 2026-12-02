@@ -39,4 +39,32 @@ test.describe("Video Studio Dashboard E2E Flows", () => {
     await expect(page.locator("button:has-text('Render Local MP4')")).toBeVisible();
     await expect(page.locator("button:has-text('Send to Content Studio (Draft)')")).toBeVisible();
   });
+
+  test("2. Renders Auto Video Creator section, toggles Advanced Settings, and starts real backend job", async ({ page, isMobile }) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await navigateTo(page, "Video Studio", isMobile);
+
+    const autoSection = page.getByTestId("auto-video-creator-section");
+    await expect(autoSection).toBeVisible();
+    await autoSection.locator("button:has-text('Advanced Settings')").click();
+    await expect(autoSection.locator("text=Speaking Speed")).toBeVisible();
+
+    await autoSection.getByLabel("Auto Video Topic").fill("Website development for Indian local businesses");
+    await autoSection.getByRole("button", { name: "Generate Video", exact: true }).click();
+    await expect(autoSection.locator(".post-notice")).toContainText("Auto Video Generation started");
+
+    if (!isMobile) {
+      await page.screenshot({
+        path: "C:/Users/ASUS/.gemini/antigravity/brain/b523f0bc-208e-4906-9b8e-da340f7d4e6e/auto_video_creator.png",
+        fullPage: true,
+      });
+    }
+
+    expect(errors).toEqual([]);
+  });
 });

@@ -108,6 +108,29 @@ export async function inspectVideoQuality(params: {
         });
       }
     }
+
+    // 5. Full MP4 decode integrity check (detects corrupt frames/streams)
+    try {
+      const { stderr: decodeErr } = await execFileAsync(
+        "ffmpeg",
+        ["-v", "error", "-i", params.mp4Path, "-f", "null", "-"],
+        { timeout: 25_000 }
+      );
+      const cleanDecode = decodeErr.trim().length === 0;
+      checks.push({
+        name: "Full Decode Integrity Check",
+        passed: cleanDecode,
+        detail: cleanDecode
+          ? "Zero decode errors across full MP4 stream."
+          : `Decode warnings/errors: ${decodeErr.trim().slice(0, 180)}`,
+      });
+    } catch (decErr: any) {
+      checks.push({
+        name: "Full Decode Integrity Check",
+        passed: false,
+        detail: decErr?.message || "MP4 full decode failed.",
+      });
+    }
   } else {
     checks.push({
       name: "MP4 Stream & Resolution Check",

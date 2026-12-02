@@ -17,6 +17,10 @@ data/uploads/*
 !data/uploads/.gitkeep
 data/backups/*
 !data/backups/.gitkeep
+data/competitor_cache/
+data/tmp_*/
+data/video_renders/
+data/browser_settings.json
 !data/.gitkeep
 test-results/
 playwright-report/

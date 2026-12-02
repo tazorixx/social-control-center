@@ -10,6 +10,7 @@ import {
   PublishingMediaAttachment,
   ProviderConfigurationError,
 } from "@/lib/publishing/provider";
+import { getEmergencyStopState } from "@/lib/publishing/emergency-stop";
 import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
@@ -78,6 +79,9 @@ export class WorkerRunner {
   }
 
   async pollAndExecute(): Promise<number> {
+    if (getEmergencyStopState(this.db).active) {
+      return 0;
+    }
     let processedCount = 0;
 
     while (

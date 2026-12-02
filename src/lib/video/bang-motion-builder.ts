@@ -25,9 +25,10 @@ function safeHexColor(value: string | undefined, fallback: string): string {
 }
 
 function safeFontFamily(value: string | undefined): string {
-  if (!value) return "Inter, system-ui, sans-serif";
+  const devanagari = "'Noto Sans Devanagari', 'Nirmala UI'";
+  if (!value) return `${devanagari}, Inter, system-ui, sans-serif`;
   const cleaned = value.replace(/[^a-zA-Z0-9,\s_-]/g, "").trim();
-  return cleaned || "Inter, system-ui, sans-serif";
+  return cleaned ? `${devanagari}, ${cleaned}, system-ui, sans-serif` : `${devanagari}, Inter, system-ui, sans-serif`;
 }
 
 function safeMediaUrl(url: string | undefined): string | null {
@@ -164,42 +165,55 @@ export function buildBangMotionHtml(params: {
     flex-direction: column;
     justify-content: center;
     align-items: ${fingerprint === "editorial-split-journey" ? "flex-start" : "center"};
-    padding: ${isPortrait ? "120px 72px" : "90px 140px"};
+    padding: ${isPortrait ? "180px 120px 340px 72px" : "90px 140px 160px 140px"};
     text-align: ${fingerprint === "editorial-split-journey" ? "left" : "center"};
+  }
+  #creative-card {
+    width: 100%;
+    padding: ${fingerprint === "editorial-split-journey" ? "36px 36px 36px 40px" : fingerprint === "metric-spotlight-continuous" ? "40px" : "0px"};
+    border-left: ${fingerprint === "editorial-split-journey" ? `10px solid ${escapeHtml(accent)}` : "none"};
+    background: ${fingerprint === "metric-spotlight-continuous" ? "rgba(15, 23, 42, 0.72)" : fingerprint === "editorial-split-journey" ? "rgba(255, 255, 255, 0.05)" : "transparent"};
+    border-radius: ${fingerprint === "kinetic-camera-world" ? "0px" : "24px"};
+    border: ${fingerprint === "metric-spotlight-continuous" ? `2px solid ${escapeHtml(secondary)}55` : "none"};
   }
   #headline-word-wrap {
     display: flex;
     flex-wrap: wrap;
     justify-content: ${fingerprint === "editorial-split-journey" ? "flex-start" : "center"};
-    gap: ${isPortrait ? "14px 18px" : "16px 22px"};
-    max-width: ${isPortrait ? "920px" : "1480px"};
+    gap: ${isPortrait ? "12px 16px" : "16px 22px"};
+    max-width: ${isPortrait ? "880px" : "1480px"};
   }
   .k-word {
     display: inline-block;
-    font-size: ${isPortrait ? "78px" : "86px"};
+    font-size: ${isPortrait ? "68px" : "82px"};
     font-weight: 800;
-    line-height: 1.06;
-    letter-spacing: -0.03em;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
     color: #ffffff;
-    text-shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+    text-shadow: 0 10px 36px rgba(0, 0, 0, 0.45);
     will-change: transform, opacity;
   }
   .k-word.highlight {
     color: ${escapeHtml(secondary)};
   }
   #sub-label {
-    margin-top: 32px;
-    font-size: ${isPortrait ? "30px" : "28px"};
-    font-weight: 600;
+    margin-top: 26px;
+    display: inline-block;
+    padding: 8px 18px;
+    border-radius: 9999px;
+    background: ${escapeHtml(accent)}22;
+    border: 1px solid ${escapeHtml(accent)}66;
+    font-size: ${isPortrait ? "24px" : "24px"};
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: ${escapeHtml(accent)};
     will-change: transform, opacity;
   }
   #media-portal {
-    margin-top: 40px;
+    margin-top: 32px;
     width: ${isPortrait ? "640px" : "560px"};
-    max-height: ${isPortrait ? "480px" : "340px"};
+    max-height: ${isPortrait ? "420px" : "320px"};
     border-radius: 24px;
     overflow: hidden;
     border: 2px solid rgba(255,255,255,0.18);
@@ -213,19 +227,61 @@ export function buildBangMotionHtml(params: {
     object-fit: cover;
     display: block;
   }
-  #brand-footer {
+  #brand-header {
     position: absolute;
-    bottom: ${isPortrait ? "76px" : "48px"};
+    top: ${isPortrait ? "120px" : "44px"};
     left: ${isPortrait ? "72px" : "140px"};
-    right: ${isPortrait ? "72px" : "140px"};
+    right: ${isPortrait ? "120px" : "140px"};
     display: flex;
     justify-content: space-between;
     align-items: center;
     z-index: 20;
     font-size: 24px;
     font-weight: 700;
-    letter-spacing: 0.04em;
-    color: rgba(248, 250, 252, 0.85);
+    color: rgba(248, 250, 252, 0.92);
+  }
+  .brand-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    border-radius: 9999px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+  .brand-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: ${escapeHtml(accent)};
+  }
+  #caption-bar {
+    position: absolute;
+    bottom: ${isPortrait ? "240px" : "76px"};
+    left: ${isPortrait ? "72px" : "140px"};
+    right: ${isPortrait ? "120px" : "140px"};
+    z-index: 25;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 12px;
+    padding: 18px 24px;
+    border-radius: 18px;
+    background: rgba(2, 6, 23, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .cap-word {
+    font-size: ${isPortrait ? "34px" : "30px"};
+    font-weight: 700;
+    line-height: 1.25;
+    color: rgba(248, 250, 252, 0.65);
+  }
+  .cap-word.active {
+    color: ${escapeHtml(accent)};
+    transform: scale(1.06);
+  }
+  .cap-word.spoken {
+    color: #ffffff;
   }
   #progress-bar {
     position: absolute;
@@ -250,16 +306,20 @@ export function buildBangMotionHtml(params: {
       </svg>
     </div>
 
+    <div id="brand-header">
+      <span class="brand-pill"><span class="brand-dot"></span>${escapeHtml(brand.name)}</span>
+      <span id="scene-counter" class="brand-pill"></span>
+    </div>
+
     <div id="stage-frame">
-      <div id="headline-word-wrap"></div>
-      <div id="sub-label"></div>
+      <div id="creative-card">
+        <div id="headline-word-wrap"></div>
+        <div id="sub-label"></div>
+      </div>
       <div id="media-portal">${mediaImgTag}</div>
     </div>
 
-    <div id="brand-footer">
-      <span>${escapeHtml(brand.name)}</span>
-      <span id="scene-counter"></span>
-    </div>
+    <div id="caption-bar"></div>
     <div id="progress-bar"></div>
   </div>
 
@@ -280,6 +340,7 @@ export function buildBangMotionHtml(params: {
   const subLabel = document.getElementById("sub-label");
   const mediaPortal = document.getElementById("media-portal");
   const sceneCounter = document.getElementById("scene-counter");
+  const captionBar = document.getElementById("caption-bar");
   const progressBar = document.getElementById("progress-bar");
 
   let lastSceneIdx = -1;
@@ -298,6 +359,14 @@ export function buildBangMotionHtml(params: {
       span.className = "k-word" + (i === words.length - 1 || i === 0 ? " highlight" : "");
       span.textContent = w;
       wordWrap.appendChild(span);
+    });
+    captionBar.innerHTML = "";
+    const capWords = String(sc.narration || "").split(/\\s+/).filter(Boolean).slice(0, 18);
+    capWords.forEach((w) => {
+      const cSpan = document.createElement("span");
+      cSpan.className = "cap-word";
+      cSpan.textContent = w;
+      captionBar.appendChild(cSpan);
     });
     subLabel.textContent = sc.label || "";
     sceneCounter.textContent = String(sceneIdx + 1).padStart(2, "0") + " / " + String(SCENES.length).padStart(2, "0");
@@ -351,6 +420,15 @@ export function buildBangMotionHtml(params: {
       const mScale = 0.96 + 0.06 * localT;
       mediaPortal.style.opacity = Math.min(1, subP * 1.1).toFixed(3);
       mediaPortal.style.transform = \`scale(\${mScale.toFixed(4)})\`;
+    }
+
+    // Word-by-word active caption highlighting synchronized to scene progress
+    const capEls = captionBar.querySelectorAll(".cap-word");
+    if (capEls.length > 0) {
+      const activeIdx = Math.min(capEls.length - 1, Math.floor(localT * capEls.length));
+      capEls.forEach((el, idx) => {
+        el.className = "cap-word" + (idx === activeIdx ? " active" : idx < activeIdx ? " spoken" : "");
+      });
     }
 
     progressBar.style.width = (globalPct * 100).toFixed(2) + "%";

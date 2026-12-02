@@ -1,6 +1,6 @@
 import { getDb, withTransaction } from "@/lib/db";
 import { PostService, PostRecord, PostStatus } from "@/lib/services/post";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export interface AuditLogRecord {
   id: string;
@@ -89,12 +89,25 @@ export class ApprovalService {
       const now = new Date().toISOString();
       // If the post has a scheduled_at time, moving to APPROVED transitions directly to SCHEDULED
       const newStatus: PostStatus = post.scheduled_at ? "SCHEDULED" : "APPROVED";
+      const snapshotObj = {
+        title: post.title,
+        masterContent: post.master_content,
+        scheduledAt: post.scheduled_at,
+        variants: (post.variants || []).map((v: any) => ({
+          platform: v.platform,
+          accountId: v.account_id ?? null,
+          customizedContent: v.customized_content ?? null,
+          mediaIds: v.media_ids ?? null,
+        })),
+      };
+      const snapshotJson = JSON.stringify(snapshotObj);
+      const contentHash = createHash("sha256").update(snapshotJson).digest("hex");
 
       db.prepare(`
         UPDATE posts
-        SET status = ?, approved_by = ?, approved_at = ?, rejection_reason = NULL, updated_at = ?
+        SET status = ?, approved_by = ?, approved_at = ?, approved_content_hash = ?, approved_snapshot_json = ?, rejection_reason = NULL, updated_at = ?
         WHERE id = ?
-      `).run(newStatus, actor, now, now, postId);
+      `).run(newStatus, actor, now, contentHash, snapshotJson, now, postId);
 
       // If transition activates scheduling, queue or activate publishing jobs
       if (newStatus === "SCHEDULED" && post.scheduled_at) {

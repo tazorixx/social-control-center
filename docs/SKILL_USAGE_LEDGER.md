@@ -63,6 +63,11 @@ In accordance with the Stage 3 Working Agreement, every skill applied during arc
   - `humanizer` (`v2.5.1`, `.agents/skills/humanizer/SKILL.md`): Applied natural, non-AI-slop script & hook phrasing in `SocialVideoProducer` (`src/lib/video/producer.ts`).
   - `playwright-testing` & `test-driven-development`: Implemented deterministic headless Chromium frame capture (`src/lib/video/renderer.ts`) + real MP4 verification (`tests/video/video-studio.test.ts`, `tests/e2e/video-studio.spec.ts`).
   - `verification-before-completion`: Verified TypeScript, Next.js build, Vitest (including real MP4 FFmpeg render + stream verification), and Playwright E2E gates.
+- **Stage 5 (Dashboard Upgrade, UI/UX Redesign, Social Integrations & Analytics)**:
+  - `ui-ux-pro-max` (`.agents/skills/ui-ux-pro-max/SKILL.md`, `scripts/search.py --design-system`): Unified SaaS design tokens, SVG icon system (`src/components/Icons.tsx`), accessible focus states, `prefers-reduced-motion`, responsive breakpoints, and fixed Publishing Queue/Calendar/Growth/Assistant/Overview visual hierarchy (`src/app/globals.css`, `src/app/page.tsx`, `src/components/GrowthIntelligenceView.tsx`, `src/components/VideoStudioView.tsx`).
+  - `api-and-interface-design`: Implemented `GET /api/analytics/overview` (`src/app/api/analytics/overview/route.ts`) and `AnalyticsView` (`src/components/AnalyticsView.tsx`) using real SQLite records and honest `Unavailable` markers.
+  - `security-and-hardening`: Added server-only Google/YouTube OAuth 2.0 PKCE (`src/lib/oauth/youtube.ts`) and LinkedIn OAuth 2.0 (`src/lib/oauth/linkedin.ts`) with AES-256-GCM encrypted token storage, `/api/auth/{youtube,linkedin}/{connect,callback}`, and `/api/accounts/[id]/verify` support while keeping X disabled by policy.
+  - `playwright-testing` & `verification-before-completion`: Added `tests/e2e/stage5-redesign.spec.ts`, captured before-and-after screenshots, and ran full `typecheck`, `build`, `vitest`, and `playwright` verification.
 
 ---
 

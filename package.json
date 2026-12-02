@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/video/video-studio.test.ts --exclude tests/video/auto-video-real-renders.test.ts",
+    "test:video-render": "vitest run tests/video/auto-video-real-renders.test.ts tests/video/video-studio.test.ts",
+    "test:instagram": "vitest run tests/instagram/",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "db:backup": "tsx scripts/db-backup.ts",
@@ -19,9 +21,11 @@
     "npm": ">=10.0.0"
   },
   "dependencies": {
+    "@pilio/gemini-watermark-remover": "^1.0.47",
     "next": "^16.0.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

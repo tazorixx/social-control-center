@@ -30,6 +30,17 @@ function toBrandRecord(row: any): BrandProfileRecord {
     ctaPreferences: row.cta_preferences,
     socialProfiles: parseJson<Record<string, string>>(row.social_profiles, {}),
     approvedMediaIds: parseJson<string[]>(row.approved_media_ids, []),
+    location: row.location || "India",
+    preferredLanguage: (row.preferred_language || "en") as BrandProfileRecord["preferredLanguage"],
+    competitors: parseJson<string[]>(row.competitors_json, []),
+    productsServices: parseJson<string[]>(row.products_services_json, []),
+    marketingObjectives: parseJson<string[]>(row.marketing_objectives_json, []),
+    contactInfo: parseJson<Record<string, string>>(row.contact_info_json, {}),
+    approvedOffers: parseJson<string[]>(row.approved_offers_json, []),
+    approvedPricing: parseJson<string[]>(row.approved_pricing_json, []),
+    approvedTestimonials: parseJson<string[]>(row.approved_testimonials_json, []),
+    contentPillars: parseJson<string[]>(row.content_pillars_json, []),
+    visualStyle: row.visual_style || "clean-modern",
     isDefault: Boolean(row.is_default),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -48,6 +59,14 @@ export class BrandProfileService {
   static getProfileById(id: string): BrandProfileRecord | null {
     const db = getDb();
     const row = db.prepare("SELECT * FROM brand_profiles WHERE id = ?").get(id) as any;
+    return row ? toBrandRecord(row) : null;
+  }
+
+  static getProfileByName(name: string): BrandProfileRecord | null {
+    const db = getDb();
+    const row = db
+      .prepare("SELECT * FROM brand_profiles WHERE LOWER(name) = LOWER(?) LIMIT 1")
+      .get(name.trim()) as any;
     return row ? toBrandRecord(row) : null;
   }
 
@@ -77,6 +96,17 @@ export class BrandProfileService {
     ctaPreferences?: string;
     socialProfiles?: Record<string, string>;
     approvedMediaIds?: string[];
+    location?: string;
+    preferredLanguage?: BrandProfileRecord["preferredLanguage"];
+    competitors?: string[];
+    productsServices?: string[];
+    marketingObjectives?: string[];
+    contactInfo?: Record<string, string>;
+    approvedOffers?: string[];
+    approvedPricing?: string[];
+    approvedTestimonials?: string[];
+    contentPillars?: string[];
+    visualStyle?: string;
     isDefault?: boolean;
   }): BrandProfileRecord {
     const db = getDb();
@@ -94,8 +124,11 @@ export class BrandProfileService {
         SET name = ?, description = ?, website = ?, industry = ?, target_audience = ?,
             brand_voice = ?, primary_color = ?, secondary_color = ?, accent_color = ?,
             logo_url = ?, typography = ?, preferred_direction = ?, forbidden_claims = ?,
-            cta_preferences = ?, social_profiles = ?, approved_media_ids = ?, is_default = ?,
-            updated_at = ?
+            cta_preferences = ?, social_profiles = ?, approved_media_ids = ?,
+            location = ?, preferred_language = ?, competitors_json = ?, products_services_json = ?,
+            marketing_objectives_json = ?, contact_info_json = ?, approved_offers_json = ?,
+            approved_pricing_json = ?, approved_testimonials_json = ?, content_pillars_json = ?,
+            visual_style = ?, is_default = ?, updated_at = ?
         WHERE id = ?
       `).run(
         input.name.trim(),
@@ -114,6 +147,17 @@ export class BrandProfileService {
         input.ctaPreferences || "Learn more via the link in bio.",
         JSON.stringify(input.socialProfiles ?? {}),
         JSON.stringify(input.approvedMediaIds ?? []),
+        input.location || existing.location || "India",
+        input.preferredLanguage || existing.preferredLanguage || "en",
+        JSON.stringify(input.competitors ?? existing.competitors ?? []),
+        JSON.stringify(input.productsServices ?? existing.productsServices ?? []),
+        JSON.stringify(input.marketingObjectives ?? existing.marketingObjectives ?? []),
+        JSON.stringify(input.contactInfo ?? existing.contactInfo ?? {}),
+        JSON.stringify(input.approvedOffers ?? existing.approvedOffers ?? []),
+        JSON.stringify(input.approvedPricing ?? existing.approvedPricing ?? []),
+        JSON.stringify(input.approvedTestimonials ?? existing.approvedTestimonials ?? []),
+        JSON.stringify(input.contentPillars ?? existing.contentPillars ?? []),
+        input.visualStyle || existing.visualStyle || "clean-modern",
         input.isDefault ? 1 : 0,
         now,
         id
@@ -124,8 +168,11 @@ export class BrandProfileService {
           id, name, description, website, industry, target_audience, brand_voice,
           primary_color, secondary_color, accent_color, logo_url, typography,
           preferred_direction, forbidden_claims, cta_preferences, social_profiles,
-          approved_media_ids, is_default, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          approved_media_ids, location, preferred_language, competitors_json,
+          products_services_json, marketing_objectives_json, contact_info_json,
+          approved_offers_json, approved_pricing_json, approved_testimonials_json,
+          content_pillars_json, visual_style, is_default, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         id,
         input.name.trim(),
@@ -144,6 +191,17 @@ export class BrandProfileService {
         input.ctaPreferences || "Learn more via the link in bio.",
         JSON.stringify(input.socialProfiles ?? {}),
         JSON.stringify(input.approvedMediaIds ?? []),
+        input.location || "India",
+        input.preferredLanguage || "en",
+        JSON.stringify(input.competitors ?? []),
+        JSON.stringify(input.productsServices ?? []),
+        JSON.stringify(input.marketingObjectives ?? []),
+        JSON.stringify(input.contactInfo ?? {}),
+        JSON.stringify(input.approvedOffers ?? []),
+        JSON.stringify(input.approvedPricing ?? []),
+        JSON.stringify(input.approvedTestimonials ?? []),
+        JSON.stringify(input.contentPillars ?? []),
+        input.visualStyle || "clean-modern",
         input.isDefault ? 1 : 0,
         now,
         now
