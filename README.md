@@ -70,6 +70,18 @@ Browser profiles, Gemini downloads and the research lab live outside the project
 - Set `HERMES_ROOT` to move everything at once, or override single folders (`GEMINI_DOWNLOAD_DIR`, `CHROMIUM_EXECUTABLE`, …). See `.env.example`.
 - On other operating systems the default is `./data/hermes/...`.
 
+## Publishing rules
+
+Set under **Settings → Publishing Rules** (stored in the database, changes are audit-logged):
+
+| Rule | Default | Effect |
+|---|---|---|
+| Direct scheduling | ON | Posts you schedule go straight to the queue. When OFF, they wait in *Pending Approval*. |
+| Auto-publish daily content | ON | Finished daily / Topic Mode content is scheduled automatically to every platform its format allows. Missing or wrong media blocks it. |
+| Daily posting times | 10:00, 18:00 (Asia/Kolkata) | Used when no time is given. |
+
+Failed posts retry automatically, up to 3 attempts. After the last failure an alert appears on the **Overview** page. Whatever the rules, the worker never publishes a post that is a draft, waiting for approval, rejected or archived.
+
 ## Project layout
 
 ```

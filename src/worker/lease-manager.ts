@@ -4,6 +4,7 @@ import { WorkerJob, JobStatus, JobPayloadSnapshot } from "@/worker/types";
 import { PublishingResponse } from "@/lib/publishing/provider";
 import { randomUUID } from "node:crypto";
 import { ActionOnFailure } from "@/worker/retry-policy";
+import { NotificationService } from "@/lib/services/notification";
 
 export class LeaseManager {
   private db: DatabaseSync;
@@ -20,6 +21,8 @@ export class LeaseManager {
       // 1. Expired leases (stalled worker crashed or hung)
       // 2. Scheduled due jobs (run_at <= now)
       // 3. Retry wait jobs whose backoff has elapsed (next_retry_at <= now)
+      // Safety: never publish a job whose post is not cleared to publish
+      // (draft, waiting for approval, rejected or archived posts are skipped).
       const selectSql = `
         SELECT * FROM publishing_jobs
         WHERE (
@@ -28,6 +31,11 @@ export class LeaseManager {
           (status = 'RETRY_WAIT' AND (next_retry_at IS NULL OR next_retry_at <= ?))
           OR
           (status = 'PROCESSING' AND lease_expires_at < ?)
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM posts p
+          WHERE p.id = publishing_jobs.post_id
+            AND p.status IN ('DRAFT', 'PENDING_APPROVAL', 'REJECTED', 'ARCHIVED')
         )
         ORDER BY
           CASE WHEN status = 'PROCESSING' THEN 0 ELSE 1 END,
@@ -242,9 +250,14 @@ export class LeaseManager {
         response.durationMs
       );
 
-      const jobRow = this.db.prepare("SELECT post_id FROM publishing_jobs WHERE id = ?").get(jobId) as any;
+      const jobRow = this.db.prepare("SELECT post_id, platform FROM publishing_jobs WHERE id = ?").get(jobId) as any;
       if (jobRow?.post_id) {
         this.syncParentPostStatus(jobRow.post_id);
+      }
+
+      // Owner alert only once retries are exhausted or a person must act (RETRY_WAIT is still automatic).
+      if (action !== "RETRY_WAIT") {
+        this.alertFinalFailure(jobId, jobRow, action, response, attemptNumber);
       }
 
       return true;
@@ -263,6 +276,40 @@ export class LeaseManager {
     `).run(now, jobId, leaseToken);
 
     return Number(result.changes) > 0;
+  }
+
+  private alertFinalFailure(
+    jobId: string,
+    jobRow: { post_id?: string; platform?: string } | undefined,
+    action: ActionOnFailure,
+    response: PublishingResponse,
+    attemptNumber: number
+  ): void {
+    try {
+      const post = jobRow?.post_id
+        ? (this.db.prepare("SELECT title FROM posts WHERE id = ?").get(jobRow.post_id) as { title: string } | undefined)
+        : undefined;
+      const platform = jobRow?.platform ?? "unknown platform";
+      const what =
+        action === "OUTCOME_UNKNOWN"
+          ? "may or may not have been published (the platform did not confirm)"
+          : action === "NEEDS_ATTENTION"
+          ? "needs your attention"
+          : `failed after ${attemptNumber} attempt${attemptNumber === 1 ? "" : "s"}`;
+      NotificationService.notify({
+        db: this.db,
+        kind: "PUBLISH_FAILED",
+        severity: "ERROR",
+        title: `${platform}: "${post?.title ?? "post"}" ${what}`,
+        body: `${response.errorCode ?? "UNKNOWN_ERROR"}: ${response.errorMessage ?? "Publishing failed"}. Open Calendar & Publishing → Publishing Queue to retry, reconcile or cancel.`,
+        entityType: "publishing_job",
+        entityId: jobId,
+        dedupeKey: `publish-failed:${jobId}:${attemptNumber}:${action}`,
+      });
+    } catch (err) {
+      // An alert must never break the worker.
+      console.error("[LeaseManager] Could not record failure alert:", err);
+    }
   }
 
   syncParentPostStatus(postId: string): void {

@@ -1,5 +1,6 @@
 import { getDb, withTransaction } from "@/lib/db";
 import { PostService, PostRecord, PostStatus } from "@/lib/services/post";
+import { JobService } from "@/lib/services/job";
 import { createHash, randomUUID } from "node:crypto";
 
 export interface AuditLogRecord {
@@ -67,6 +68,9 @@ export class ApprovalService {
         WHERE id = ?
       `).run(now, postId);
 
+      // A post waiting for approval must not publish: stop any queued jobs.
+      JobService.cancelJobsForPost(postId);
+
       this.recordAuditLog("SUBMIT_FOR_APPROVAL", "post", postId, actor, {
         previousStatus: post.status,
         newStatus: "PENDING_APPROVAL",
@@ -109,9 +113,10 @@ export class ApprovalService {
         WHERE id = ?
       `).run(newStatus, actor, now, contentHash, snapshotJson, now, postId);
 
-      // If transition activates scheduling, queue or activate publishing jobs
+      // Approval of a scheduled post: (re)create jobs for the approved content and time only.
+      // (Previously every CANCELLED job was reactivated, including ones for old time slots.)
       if (newStatus === "SCHEDULED" && post.scheduled_at) {
-        db.prepare("UPDATE publishing_jobs SET status = 'QUEUED' WHERE post_id = ? AND status = 'CANCELLED'").run(postId);
+        JobService.rescheduleJobsForPost(postId, post.scheduled_at);
       }
 
       this.recordAuditLog("APPROVE", "post", postId, actor, {
@@ -147,7 +152,7 @@ export class ApprovalService {
       `).run(reason.trim(), now, postId);
 
       // Cancel any queued publishing jobs
-      db.prepare("UPDATE publishing_jobs SET status = 'CANCELLED' WHERE post_id = ? AND status = 'QUEUED'").run(postId);
+      JobService.cancelJobsForPost(postId);
 
       this.recordAuditLog("REJECT", "post", postId, actor, {
         previousStatus: post.status,

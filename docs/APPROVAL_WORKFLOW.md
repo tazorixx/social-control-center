@@ -131,3 +131,16 @@ Content-Type: application/json
   "history": [ ... ]
 }
 ```
+
+---
+
+## Update: Phase 1 publishing rules (2026-12-05)
+
+The owner's rules now decide whether approval is required. See `src/lib/services/publishing-policy.ts`:
+
+- **Direct scheduling (`approvalMode = DIRECT`, default):** a post created or edited with a schedule becomes `SCHEDULED` immediately, and a `DIRECT_SCHEDULE` audit entry is written. With `REQUIRED` it becomes `PENDING_APPROVAL` and keeps its time. Approval then creates the jobs.
+- **Auto-publish daily content (default ON):** `DailyAutoPublisher` (`src/lib/services/daily-auto-publisher.ts`) approves finished daily items as *Auto-publish (daily content policy)* after a media check.
+- **What a client can set:** `PATCH /api/posts/[id]` can only set `DRAFT`, `SCHEDULED` or `ARCHIVED`, or keep the current status. Anything else returns `409`.
+- **Pending approval means no jobs:** `submitForApproval` cancels queued jobs.
+- **Worker check:** the worker skips jobs whose post is `DRAFT`, `PENDING_APPROVAL`, `REJECTED` or `ARCHIVED`.
+

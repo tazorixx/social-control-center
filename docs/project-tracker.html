@@ -123,7 +123,7 @@ const PROJECT = {
   branch: "main",
   baseCommit: "2dd7de7",
   runsOn: "One Windows PC (local, 127.0.0.1:3000)",
-  banner: "Roadmap approved. Phase 0 is in progress: code changes are done, and the last step is a test run on the Windows PC.",
+  banner: "Phase 1 complete. Phase 0 still waits for one test run on the Windows PC. Next: Phase 2 (Facebook + Instagram live).",
 
   phases: [
     { n: 0, name: "Baseline, portability & docs cleanup", deps: "—", size: "Small",
@@ -139,25 +139,30 @@ const PROJECT = {
       ],
       done: "Fresh clone runs with npm install → npm run start; tests green on the PC." },
 
-    { n: 1, name: "Publishing correctness & approval safety", deps: "0", size: "Medium",
-      goal: "Nothing can publish without approval, and approved posts really do publish.",
+    { n: 1, name: "Publishing rules & safety", deps: "0", size: "Medium",
+      goal: "Owner's publishing rules are explicit settings, nothing publishes by accident, and scheduled posts really publish.",
       tasks: [
-        ["todo", "Fix: posts created with a schedule skip approval (post.ts); make it an explicit, logged choice"],
-        ["todo", "Add \"Direct scheduling\" setting: chatbot requests schedule without approval (owner decision B)"],
-        ["todo", "Daily automatic posts (Topic Mode) publish without approval; block publishing if media QA fails"],
-        ["todo", "Auto-retry failed posts; Telegram alert only after the final retry fails"],
-        ["todo", "Fix: PATCH /api/posts/[id] lets any status be set"],
-        ["todo", "Verify approve → schedule → job created → worker publishes (mock)"],
-        ["todo", "Failure alerts for failed publishing jobs"],
-        ["todo", "Regression tests for every approval path"],
+        ["done", "Publishing Rules setting (Settings page): Direct scheduling ON, Auto-publish daily ON, posting times 10:00 & 18:00 IST"],
+        ["done", "Posts scheduled without approval only via the Direct scheduling rule, each one audit-logged (DIRECT_SCHEDULE)"],
+        ["done", "Fix: editor API (PATCH /api/posts/[id]) can no longer set APPROVED / PUBLISHED / FAILED etc. (returns 409)"],
+        ["done", "Fix: sending a post back to approval now cancels its queued jobs (before, it still published)"],
+        ["done", "Fix: worker refuses to publish jobs of draft / pending / rejected / archived posts"],
+        ["done", "Fix: approving no longer revives jobs for an old time slot; rescheduling back to the same time works"],
+        ["done", "Daily / Topic Mode content auto-scheduled to every platform its format allows, in the next free IST slot"],
+        ["done", "Media check blocks auto-publishing (missing, trashed, deleted-from-disk or wrong-type media)"],
+        ["done", "Auto-retry kept (3 attempts with backoff); alert created only after the final failure"],
+        ["done", "Alerts panel on Overview (failed posts, blocked content, auto-scheduled posts)"],
+        ["done", "Verified end to end in the running app: create → schedule → worker publishes (mock mode)"],
+        ["done", "21 new regression tests (171 total passing)"],
       ],
-      done: "Only the owner's direct-scheduling setting can skip approval; every skip is audit-logged and covered by tests." },
+      done: "Only the owner's rules can skip approval; every skip is audit-logged and covered by tests." },
 
     { n: 2, name: "Live connections: Facebook + Instagram", deps: "1", size: "Medium",
       goal: "Real posts on the Tazorixx Facebook Page and Instagram account.",
       tasks: [
         ["todo", "Create Meta app (Development mode, you as admin; no App Review needed)"],
         ["todo", "Free public HTTPS tunnel so Instagram can fetch media from the PC"],
+        ["todo", "Tunnel must expose ONLY /api/media/serve (post, policy and settings APIs must stay local-only)"],
         ["todo", "Connect accounts via OAuth; verify token storage & refresh"],
         ["todo", "Live test: image post, carousel, Reel to Instagram"],
         ["todo", "Set Instagram AI info label (is_ai_generated) on AI-generated media"],
@@ -193,6 +198,7 @@ const PROJECT = {
         ["todo", "Telegram confirmation of what was scheduled, with a Cancel button before publish time"],
         ["todo", "Confirm which Gemini model/key Hermes uses and its free-tier limits"],
         ["todo", "Telegram bot (free Bot API, no public URL needed) restricted to your account"],
+        ["todo", "Send dashboard alerts (failed posts, auto-scheduled, blocked) to Telegram"],
         ["todo", "Add AI Assistant to the dashboard sidebar"],
       ],
       done: "From Telegram, one instruction creates and schedules posts; you can cancel any of them before they go live." },
@@ -238,7 +244,8 @@ const PROJECT = {
   modules: [
     ["Database, migrations, backups", "done", "27 migrations, tests pass"],
     ["Publishing queue (retry / cancel / reconcile)", "done", "Only ever run in mock mode"],
-    ["Approval gate", "partial", "Can be bypassed (see Known Issues)"],
+    ["Publishing rules & approval", "done", "Owner rules in Settings; loopholes closed; worker checks post status"],
+    ["Alerts", "done", "Shown on Overview; Telegram delivery comes in Phase 4"],
     ["Facebook publishing", "live", "Code + OAuth ready, never run live"],
     ["Instagram publishing", "live", "Needs public HTTPS media URL"],
     ["YouTube publishing", "partial", "Provider exists but not switched on"],
@@ -255,9 +262,6 @@ const PROJECT = {
   ],
 
   issues: [
-    ["High", "Posts created with a schedule go straight to SCHEDULED, skipping approval without any log or setting", "1"],
-    ["High", "PATCH /api/posts/[id] accepts any status, bypassing approval", "1"],
-    ["High", "Approve → schedule path for AI-generated posts not verified to create jobs", "1"],
     ["Medium", "YouTube provider not registered in live mode", "3"],
     ["Medium", "Nothing writes analytics snapshots; Analytics page is empty", "6"],
   ],
@@ -304,9 +308,10 @@ const PROJECT = {
     ["2026-12-05", "Audit completed: typecheck ✓, build ✓, tests 146/151 (5 failures are Windows-only paths/tools). Tracker created."],
     ["2026-12-05", "Roadmap approved by owner."],
     ["2026-12-05", "Phase 0 code changes: path config module (+3 tests), README, setup.ps1, .env.example. Container results: npm test 150 passed / 4 skipped (skips need PC-only files or a TTS engine); typecheck ✓; next build (Turbopack and --webpack) ✓; app starts and /api/health OK. Not run here: npm run test:video-render (needs Instagram access and long renders), setup.ps1 (no PowerShell in container)."],
+    ["2026-12-05", "Phase 1 complete. New: Publishing Rules setting, daily auto-publisher, alerts, worker safety check. Fixed 4 bugs: pending-approval posts could still publish; PATCH could set any status; approval revived old-slot jobs; reschedule back to same time lost the job. Results: npm test 171 passed / 4 skipped; typecheck ✓; build ✓; end-to-end in the running app ✓ (direct + approval-required posts both published by the mock worker; status change blocked with 409; cross-site policy change blocked with 403)."],
   ],
 
-  next: "Owner: pull main on the PC, run setup.ps1, npm test and npm run build, and send the results. Then Phase 0 closes and Phase 1 (publishing rules & safety) starts.",
+  next: "Owner: run the Phase 0 test commands on the PC. Claude: start Phase 2 (Meta app setup guide, public media tunnel, live Facebook + Instagram tests).",
 };
 
 /* ===================== Rendering (no need to edit) ===================== */

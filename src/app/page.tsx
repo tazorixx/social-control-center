@@ -1,5 +1,7 @@
 "use client";
 
+import AlertsPanel from "@/components/AlertsPanel";
+import PublishingRulesCard from "@/components/PublishingRulesCard";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { HermesStatus } from "@/lib/hermes";
 import type { SocialPlatform, PostStatus } from "@/lib/services/post";
@@ -1093,6 +1095,8 @@ export default function Home() {
                 {statusLoading ? "Checking…" : "Check Gateway ↻"}
               </button>
             </div>
+
+            <AlertsPanel />
 
             {workerHealth?.overallStatus === "STALE" && (
               <div className="mock-provider-banner" style={{ borderLeftColor: "#d97706", background: "#fffbeb", borderColor: "#fde68a", color: "#92400e", marginBottom: "18px" }}>
@@ -2645,6 +2649,8 @@ export default function Home() {
                 <p>Local database storage, encryption keys, and environment diagnostics.</p>
               </div>
             </div>
+
+            <PublishingRulesCard />
 
             <div className="surface-card">
               <div className="card-heading">

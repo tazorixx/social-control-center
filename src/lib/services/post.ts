@@ -1,6 +1,7 @@
 import { getDb, withTransaction } from "@/lib/db";
 import { randomUUID } from "node:crypto";
 import { JobService } from "@/lib/services/job";
+import { PublishingPolicyService } from "@/lib/services/publishing-policy";
 
 export type PostStatus =
   | "DRAFT"
@@ -77,6 +78,20 @@ export interface PostVariantRecord {
   updated_at: string;
 }
 
+/** Statuses a client may set directly. Everything else goes through approval actions or the worker. */
+const CLIENT_SETTABLE_STATUSES: ReadonlySet<PostStatus> = new Set<PostStatus>(["DRAFT", "SCHEDULED", "ARCHIVED"]);
+
+export class PostStatusError extends Error {}
+
+function writeAuditLog(action: string, postId: string, actor: string, details: Record<string, unknown>): void {
+  getDb()
+    .prepare(
+      `INSERT INTO audit_logs (id, action, entity_type, entity_id, actor, details, created_at)
+       VALUES (?, ?, 'post', ?, ?, ?, ?)`
+    )
+    .run(randomUUID(), action, postId, actor, JSON.stringify(details), new Date().toISOString());
+}
+
 export class PostService {
   static listPosts(status?: string): PostRecord[] {
     const db = getDb();
@@ -129,7 +144,9 @@ export class PostService {
     return withTransaction(() => {
       const id = randomUUID();
       const now = new Date().toISOString();
-      const status: PostStatus = input.scheduledAt ? "SCHEDULED" : "DRAFT";
+      // With a schedule: DIRECT policy schedules immediately (audit-logged), REQUIRED waits for approval.
+      const direct = PublishingPolicyService.isDirect();
+      const status: PostStatus = input.scheduledAt ? (direct ? "SCHEDULED" : "PENDING_APPROVAL") : "DRAFT";
       const tagsJson = JSON.stringify(input.tags ?? []);
       const createdBy = input.createdBy ?? "Owner";
 
@@ -187,6 +204,11 @@ export class PostService {
       // If scheduled, queue publishing jobs with snapshot payloads
       if (status === "SCHEDULED" && input.scheduledAt) {
         JobService.createJobsForPost(id, input.scheduledAt);
+        writeAuditLog("DIRECT_SCHEDULE", id, createdBy, {
+          reason: "Publishing policy approvalMode=DIRECT: scheduled without an approval step",
+          scheduledAt: input.scheduledAt,
+          platforms,
+        });
       }
 
       return {
@@ -219,8 +241,41 @@ export class PostService {
       const now = new Date().toISOString();
       const newTitle = input.title !== undefined ? input.title.trim() : existing.title;
       const newContent = input.masterContent !== undefined ? input.masterContent.trim() : existing.master_content;
-      const newStatus = input.status !== undefined ? input.status : existing.status;
+      if (
+        input.status !== undefined &&
+        input.status !== existing.status &&
+        !CLIENT_SETTABLE_STATUSES.has(input.status)
+      ) {
+        throw new PostStatusError(
+          `Status "${input.status}" cannot be set directly. Use the approval actions (submit / approve / reject) instead.`
+        );
+      }
+
+      let newStatus: PostStatus = input.status !== undefined ? input.status : existing.status;
       const newScheduledAt = input.scheduledAt !== undefined ? input.scheduledAt : existing.scheduled_at;
+
+      const contentChanged =
+        (input.title !== undefined && input.title.trim() !== existing.title) ||
+        (input.masterContent !== undefined && input.masterContent.trim() !== existing.master_content) ||
+        (input.platformVariants !== undefined && input.platformVariants.length > 0);
+      const direct = PublishingPolicyService.isDirect();
+      const wasApproved = existing.status === "APPROVED" || existing.status === "SCHEDULED";
+      let directScheduled = false;
+
+      if (newStatus === "SCHEDULED") {
+        if (!newScheduledAt) {
+          throw new PostStatusError("A scheduled post needs a date and time.");
+        }
+        if (!direct && !(wasApproved && !contentChanged)) {
+          // Approval required: unapproved (or edited) posts wait for approval with their time kept.
+          newStatus = "PENDING_APPROVAL";
+        } else if (direct && existing.status !== "SCHEDULED" && !wasApproved) {
+          directScheduled = true;
+        }
+      } else if (!direct && contentChanged && existing.status === "APPROVED") {
+        // Approved content was edited: it must be approved again.
+        newStatus = "PENDING_APPROVAL";
+      }
       const newTags = input.tags !== undefined ? JSON.stringify(input.tags) : existing.tags;
       const newRejectionReason = input.rejectionReason !== undefined ? input.rejectionReason : existing.rejection_reason;
 
@@ -259,6 +314,13 @@ export class PostService {
       // If scheduled time was changed or post is cancelled/rescheduled, adjust publishing jobs
       if (newStatus === "SCHEDULED" && newScheduledAt) {
         JobService.rescheduleJobsForPost(id, newScheduledAt);
+        if (directScheduled) {
+          writeAuditLog("DIRECT_SCHEDULE", id, existing.created_by || "Owner", {
+            reason: "Publishing policy approvalMode=DIRECT: scheduled without an approval step",
+            previousStatus: existing.status,
+            scheduledAt: newScheduledAt,
+          });
+        }
       } else if (newStatus !== "SCHEDULED") {
         JobService.cancelJobsForPost(id);
       }

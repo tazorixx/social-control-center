@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PostService } from "@/lib/services/post";
+import { PostService, PostStatusError } from "@/lib/services/post";
 import { MediaService, MediaAssetRecord } from "@/lib/services/media";
 
 export async function GET(
@@ -61,7 +61,7 @@ export async function PATCH(
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Failed to update post" },
-      { status: 400 }
+      { status: error instanceof PostStatusError ? 409 : 400 }
     );
   }
 }

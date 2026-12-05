@@ -1719,6 +1719,46 @@ function applyMigrations(db: DatabaseSync) {
 
     recordMigration(27, "unified_creation_brand_assets_v27");
   }
+
+  // Migration 28: publishing policy (owner decisions) + notifications
+  if (!isApplied(28)) {
+    const pcCols = new Set(
+      (db.prepare("PRAGMA table_info(publishing_controls)").all() as Array<{ name: string }>).map((c) => c.name)
+    );
+    // DIRECT = owner's instructions schedule without an approval step; REQUIRED = every post needs approval.
+    if (!pcCols.has("approval_mode")) {
+      db.exec("ALTER TABLE publishing_controls ADD COLUMN approval_mode TEXT NOT NULL DEFAULT 'DIRECT';");
+    }
+    if (!pcCols.has("auto_publish_daily")) {
+      db.exec("ALTER TABLE publishing_controls ADD COLUMN auto_publish_daily INTEGER NOT NULL DEFAULT 1;");
+    }
+    if (!pcCols.has("timezone")) {
+      db.exec("ALTER TABLE publishing_controls ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata';");
+    }
+    if (!pcCols.has("daily_slots_json")) {
+      db.exec(`ALTER TABLE publishing_controls ADD COLUMN daily_slots_json TEXT NOT NULL DEFAULT '["10:00","18:00"]';`);
+    }
+    db.exec(`
+      INSERT OR IGNORE INTO publishing_controls (id, emergency_stop, reason, updated_at)
+      VALUES ('global', 0, '', datetime('now'));
+
+      CREATE TABLE IF NOT EXISTS notifications (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        severity TEXT NOT NULL DEFAULT 'INFO' CHECK(severity IN ('INFO', 'WARNING', 'ERROR')),
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        entity_type TEXT,
+        entity_id TEXT,
+        dedupe_key TEXT UNIQUE,
+        created_at TEXT NOT NULL,
+        read_at TEXT,
+        delivered_telegram_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_notifications_unread ON notifications(read_at, created_at);
+    `);
+    recordMigration(28, "publishing_policy_notifications_v28");
+  }
 }
 
 export function getDb(): DatabaseSync {

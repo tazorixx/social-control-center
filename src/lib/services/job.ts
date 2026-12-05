@@ -45,9 +45,12 @@ export class JobService {
         const jobId = randomUUID();
         const idempotencyKey = `job-${postId}-${variant.platform}-${scheduledAt}`;
 
-        // Ensure no duplicate active job exists with same idempotency key
-        const existing = db.prepare("SELECT id FROM publishing_jobs WHERE idempotency_key = ?").get(idempotencyKey);
-        if (existing) continue;
+        // A job for this post/platform/time already exists. Active or finished: leave it alone.
+        // Cancelled (e.g. rescheduled away and back to the same time): requeue it below with a fresh snapshot.
+        const existing = db
+          .prepare("SELECT id, status FROM publishing_jobs WHERE idempotency_key = ?")
+          .get(idempotencyKey) as { id: string; status: string } | undefined;
+        if (existing && existing.status !== "CANCELLED") continue;
 
         let mediaIds: string[] = [];
         try {
@@ -73,6 +76,20 @@ export class JobService {
           metadata: variantMetadata,
         };
         const payloadJson = JSON.stringify(snapshot);
+
+        if (existing) {
+          db.prepare(`
+            UPDATE publishing_jobs
+            SET status = 'QUEUED', account_id = ?, run_at = ?, timezone = ?, payload = ?,
+                attempts_count = 0, lease_owner = NULL, lease_expires_at = NULL, heartbeat_at = NULL,
+                started_at = NULL, finished_at = NULL, next_retry_at = NULL,
+                last_error_code = NULL, last_error_message = NULL, updated_at = ?
+            WHERE id = ? AND status = 'CANCELLED'
+          `).run(variant.account_id, scheduledAt, timezone, payloadJson, now, existing.id);
+          const requeued = db.prepare("SELECT * FROM publishing_jobs WHERE id = ?").get(existing.id) as unknown as PublishingJobRecord;
+          createdJobs.push(requeued);
+          continue;
+        }
 
         db.prepare(`
           INSERT INTO publishing_jobs (

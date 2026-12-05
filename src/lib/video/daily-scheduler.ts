@@ -2,6 +2,7 @@ import { getDb } from "@/lib/db";
 import { AutoVideoGenerationManager, AutoVideoMode } from "@/lib/video/auto-engine";
 import { DailyContentFactory } from "@/lib/studio/daily-factory";
 import { VideoLanguage } from "@/lib/video/types";
+import { DailyAutoPublisher } from "@/lib/services/daily-auto-publisher";
 
 interface SchedulerGlobalState {
   timer: ReturnType<typeof setInterval> | null;
@@ -44,10 +45,17 @@ export class DailyProductionScheduler {
       /* ignore if DB not initialized yet */
     }
     // Recover any missed due schedules immediately on boot
-    void this.runDueSchedules().catch(() => undefined);
-    st.timer = setInterval(() => {
+    const tick = () => {
+      // Owner policy: finished daily content is scheduled automatically (see DailyAutoPublisher).
+      try {
+        DailyAutoPublisher.sweep();
+      } catch (err) {
+        console.error("[DailyProductionScheduler] Auto-publish sweep failed:", err);
+      }
       void this.runDueSchedules().catch(() => undefined);
-    }, intervalMs);
+    };
+    tick();
+    st.timer = setInterval(tick, intervalMs);
     if (typeof st.timer.unref === "function") {
       st.timer.unref();
     }
