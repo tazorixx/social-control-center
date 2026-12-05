@@ -115,10 +115,11 @@ export class DailyAutoPublisher {
         `SELECT id, post_id, format, topic, headline, caption, hashtags_json, media_ids_json, scheduled_for
          FROM daily_content_items
          WHERE generation_status = 'COMPLETED' AND publishing_status = 'PENDING_APPROVAL' AND post_id IS NOT NULL
+           AND created_at >= ?
          ORDER BY created_at ASC
          LIMIT ?`
       )
-      .all(options.limit ?? 10) as unknown as DailyItemRow[];
+      .all(policy.autoPublishSince ?? "", options.limit ?? 10) as unknown as DailyItemRow[];
 
     for (const item of items) {
       try {

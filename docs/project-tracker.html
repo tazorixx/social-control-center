@@ -153,7 +153,8 @@ const PROJECT = {
         ["done", "Auto-retry kept (3 attempts with backoff); alert created only after the final failure"],
         ["done", "Alerts panel on Overview (failed posts, blocked content, auto-scheduled posts)"],
         ["done", "Verified end to end in the running app: create → schedule → worker publishes (mock mode)"],
-        ["done", "21 new regression tests (171 total passing)"],
+        ["done", "Existing review backlog is never auto-published: only daily content created after auto-publish is switched on"],
+        ["done", "22 new regression tests (172 total passing)"],
       ],
       done: "Only the owner's rules can skip approval; every skip is audit-logged and covered by tests." },
 
@@ -308,7 +309,7 @@ const PROJECT = {
     ["2026-12-05", "Audit completed: typecheck ✓, build ✓, tests 146/151 (5 failures are Windows-only paths/tools). Tracker created."],
     ["2026-12-05", "Roadmap approved by owner."],
     ["2026-12-05", "Phase 0 code changes: path config module (+3 tests), README, setup.ps1, .env.example. Container results: npm test 150 passed / 4 skipped (skips need PC-only files or a TTS engine); typecheck ✓; next build (Turbopack and --webpack) ✓; app starts and /api/health OK. Not run here: npm run test:video-render (needs Instagram access and long renders), setup.ps1 (no PowerShell in container)."],
-    ["2026-12-05", "Phase 1 complete. New: Publishing Rules setting, daily auto-publisher, alerts, worker safety check. Fixed 4 bugs: pending-approval posts could still publish; PATCH could set any status; approval revived old-slot jobs; reschedule back to same time lost the job. Results: npm test 171 passed / 4 skipped; typecheck ✓; build ✓; end-to-end in the running app ✓ (direct + approval-required posts both published by the mock worker; status change blocked with 409; cross-site policy change blocked with 403)."],
+    ["2026-12-05", "Phase 1 complete. New: Publishing Rules setting, daily auto-publisher, alerts, worker safety check. Fixed 4 bugs: pending-approval posts could still publish; PATCH could set any status; approval revived old-slot jobs; reschedule back to same time lost the job. Results: npm test 172 passed / 4 skipped; typecheck ✓; build ✓; end-to-end in the running app ✓ (direct + approval-required posts both published by the mock worker; status change blocked with 409; cross-site policy change blocked with 403)."],
   ],
 
   next: "Owner: run the Phase 0 test commands on the PC. Claude: start Phase 2 (Meta app setup guide, public media tunnel, live Facebook + Instagram tests).",

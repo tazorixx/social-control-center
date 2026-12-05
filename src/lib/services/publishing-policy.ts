@@ -19,6 +19,8 @@ export interface PublishingPolicy {
   autoPublishDaily: boolean;
   timezone: string;
   dailySlots: string[]; // "HH:MM" local times, sorted
+  /** Daily content created before this instant is never auto-published (protects an existing review backlog). */
+  autoPublishSince: string | null;
   updatedAt: string | null;
 }
 
@@ -27,6 +29,7 @@ const DEFAULT_POLICY: PublishingPolicy = {
   autoPublishDaily: true,
   timezone: "Asia/Kolkata",
   dailySlots: ["10:00", "18:00"],
+  autoPublishSince: null,
   updatedAt: null,
 };
 
@@ -59,6 +62,7 @@ export class PublishingPolicyService {
       autoPublishDaily: row.auto_publish_daily === undefined ? true : Boolean(row.auto_publish_daily),
       timezone: row.timezone && isValidTimezone(row.timezone) ? row.timezone : DEFAULT_POLICY.timezone,
       dailySlots: slots,
+      autoPublishSince: row.auto_publish_since ?? null,
       updatedAt: row.updated_at ?? null,
     };
   }
@@ -83,6 +87,11 @@ export class PublishingPolicyService {
     if (patch.autoPublishDaily !== undefined) {
       next.autoPublishDaily = Boolean(patch.autoPublishDaily);
     }
+    const now = new Date().toISOString();
+    if (next.autoPublishDaily && !current.autoPublishDaily) {
+      // Switching on again: only content created from now on is auto-published.
+      next.autoPublishSince = now;
+    }
     if (patch.timezone !== undefined) {
       if (!isValidTimezone(patch.timezone)) throw new Error(`Unknown timezone "${patch.timezone}".`);
       next.timezone = patch.timezone;
@@ -95,14 +104,20 @@ export class PublishingPolicyService {
       next.dailySlots = slots.sort();
     }
 
-    const now = new Date().toISOString();
     getDb()
       .prepare(
         `UPDATE publishing_controls
-         SET approval_mode = ?, auto_publish_daily = ?, timezone = ?, daily_slots_json = ?, updated_at = ?
+         SET approval_mode = ?, auto_publish_daily = ?, auto_publish_since = ?, timezone = ?, daily_slots_json = ?, updated_at = ?
          WHERE id = 'global'`
       )
-      .run(next.approvalMode, next.autoPublishDaily ? 1 : 0, next.timezone, JSON.stringify(next.dailySlots), now);
+      .run(
+        next.approvalMode,
+        next.autoPublishDaily ? 1 : 0,
+        next.autoPublishSince,
+        next.timezone,
+        JSON.stringify(next.dailySlots),
+        now
+      );
 
     recordAuditEvent({
       eventType: "PUBLISHING_POLICY_UPDATED",

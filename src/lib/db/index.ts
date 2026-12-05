@@ -1735,6 +1735,12 @@ function applyMigrations(db: DatabaseSync) {
     if (!pcCols.has("timezone")) {
       db.exec("ALTER TABLE publishing_controls ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata';");
     }
+    // Auto-publish only applies to daily content created from this moment on, so an existing
+    // review backlog is never scheduled by surprise. Updated whenever auto-publish is switched on.
+    if (!pcCols.has("auto_publish_since")) {
+      db.exec("ALTER TABLE publishing_controls ADD COLUMN auto_publish_since TEXT;");
+      db.prepare("UPDATE publishing_controls SET auto_publish_since = ?").run(new Date().toISOString());
+    }
     if (!pcCols.has("daily_slots_json")) {
       db.exec(`ALTER TABLE publishing_controls ADD COLUMN daily_slots_json TEXT NOT NULL DEFAULT '["10:00","18:00"]';`);
     }

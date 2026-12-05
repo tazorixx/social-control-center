@@ -114,9 +114,22 @@ describe("Daily content auto-publish (owner decision: no approval for daily post
     PublishingPolicyService.update({ autoPublishDaily: false });
     expect(DailyAutoPublisher.sweep().scheduled).toHaveLength(0);
     PublishingPolicyService.update({ autoPublishDaily: true });
+    await makeItem(); // re-enabling only covers content created afterwards
     setEmergencyStopState(true, "test");
     expect(DailyAutoPublisher.sweep().scheduled).toHaveLength(0);
     setEmergencyStopState(false);
+    expect(DailyAutoPublisher.sweep().scheduled).toHaveLength(1);
+  });
+
+  it("never auto-publishes content that existed before auto-publish was switched on", async () => {
+    const { itemId } = await makeItem();
+    getDb().prepare("UPDATE daily_content_items SET created_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").run(itemId);
+    expect(DailyAutoPublisher.sweep().scheduled).toHaveLength(0);
+    // Turning it off and on again moves the cut-off to "now".
+    PublishingPolicyService.update({ autoPublishDaily: false });
+    PublishingPolicyService.update({ autoPublishDaily: true });
+    expect(PublishingPolicyService.get().autoPublishSince! > "2026").toBe(true);
+    await makeItem();
     expect(DailyAutoPublisher.sweep().scheduled).toHaveLength(1);
   });
 
