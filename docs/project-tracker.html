@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tazorixx Control Center — Project Tracker</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1b1f24; --muted: #5d6673; --line: #e3e6ea;
+    --done: #1a7f4b; --done-bg: #e3f4ea;
+    --live: #0b6bcb; --live-bg: #e2eefb;
+    --partial: #9a6700; --partial-bg: #fbf0d4;
+    --ui: #6e40c9; --ui-bg: #efe7fc;
+    --todo: #59636e; --todo-bg: #eceef1;
+    --blocked: #c4302b; --blocked-bg: #fbe5e4;
+    --accent: #0b6bcb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --card: #171b21; --ink: #e6e9ed; --muted: #9aa4b0; --line: #2a3038;
+      --done: #4cc38a; --done-bg: #16301f; --live: #5aa9f0; --live-bg: #122638;
+      --partial: #e0b44c; --partial-bg: #33280f; --ui: #b49af0; --ui-bg: #261d3a;
+      --todo: #a2acb8; --todo-bg: #232830; --blocked: #f07a74; --blocked-bg: #3a1716; --accent: #5aa9f0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .banner { margin: 20px 0 0; padding: 12px 16px; border-radius: 10px; background: var(--partial-bg);
+            color: var(--ink); border: 1px solid var(--line); }
+  .banner strong { color: var(--partial); }
+  h2 { font-size: 18px; margin: 40px 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+
+  /* Overall progress */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 24px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .n { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .l { font-size: 13px; color: var(--muted); }
+  .bar { height: 10px; background: var(--todo-bg); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+  .bar > span { display: block; height: 100%; background: var(--done); border-radius: 99px; }
+
+  /* Flow */
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+  .flow .node { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
+  .flow .arrow { color: var(--muted); }
+  .flow .par { display: inline-flex; gap: 6px; padding: 4px; border: 1px dashed var(--line); border-radius: 99px; }
+
+  /* Phases */
+  .phases { display: grid; gap: 12px; }
+  details.phase { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  details.phase[open] { border-color: var(--accent); }
+  details.phase summary { list-style: none; cursor: pointer; padding: 14px 18px; display: grid;
+                          grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center; }
+  details.phase summary::-webkit-details-marker { display: none; }
+  .num { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+         font-weight: 700; background: var(--todo-bg); color: var(--todo); }
+  .phase.done .num { background: var(--done-bg); color: var(--done); }
+  .phase.progress .num { background: var(--live-bg); color: var(--live); }
+  .ptitle { font-weight: 600; }
+  .psub { font-size: 13px; color: var(--muted); }
+  .pbar { height: 6px; background: var(--todo-bg); border-radius: 99px; overflow: hidden; margin-top: 6px; max-width: 320px; }
+  .pbar > span { display: block; height: 100%; background: var(--done); }
+  .pbody { padding: 0 18px 18px 76px; }
+  .pbody h4 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  ul.tasks { list-style: none; padding: 0; margin: 0; }
+  ul.tasks li { padding: 5px 0 5px 26px; position: relative; border-bottom: 1px solid var(--line); }
+  ul.tasks li:last-child { border-bottom: 0; }
+  ul.tasks li::before { content: ""; position: absolute; left: 0; top: 9px; width: 14px; height: 14px;
+                        border: 2px solid var(--todo); border-radius: 4px; }
+  ul.tasks li.done { color: var(--muted); text-decoration: line-through; }
+  ul.tasks li.done::before { background: var(--done); border-color: var(--done); }
+  ul.tasks li.doing::before { border-color: var(--live); background: var(--live-bg); }
+  .crit { font-size: 14px; color: var(--muted); margin: 0; }
+
+  /* Pills */
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; white-space: nowrap; }
+  .s-done { color: var(--done); background: var(--done-bg); }
+  .s-live { color: var(--live); background: var(--live-bg); }
+  .s-partial { color: var(--partial); background: var(--partial-bg); }
+  .s-ui { color: var(--ui); background: var(--ui-bg); }
+  .s-todo { color: var(--todo); background: var(--todo-bg); }
+  .s-blocked { color: var(--blocked); background: var(--blocked-bg); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted);
+       font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.note { color: var(--muted); }
+  code { font: 12.5px ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--todo-bg); padding: 1px 5px; border-radius: 4px; }
+  .sev-High { color: var(--blocked); font-weight: 600; }
+  .sev-Medium { color: var(--partial); font-weight: 600; }
+  .sev-Low { color: var(--muted); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+  .q { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .q:last-child { border-bottom: 0; }
+  .q .t { font-size: 12px; color: var(--muted); }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+  @media (max-width: 640px) { .pbody { padding-left: 18px; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+/* =====================================================================
+   PROJECT DATA — edit only this block to update the tracker.
+   Task state: "done" | "doing" | "todo"
+   Status keys: done | live | partial | ui | todo | blocked
+   ===================================================================== */
+const PROJECT = {
+  name: "Tazorixx Social Media Control Center",
+  updated: "2026-12-05",
+  branch: "main",
+  baseCommit: "2dd7de7",
+  runsOn: "One Windows PC (local, 127.0.0.1:3000)",
+  banner: "Roadmap is a DRAFT awaiting your approval. No phase work has started yet.",
+
+  phases: [
+    { n: 0, name: "Baseline, portability & docs cleanup", deps: "—", size: "Small",
+      goal: "A clean, reproducible starting point on the Windows PC.",
+      tasks: [
+        ["todo", "Move hardcoded D:\\Hermes\\… and C:\\Users\\ASUS\\… paths into .env.local settings"],
+        ["todo", "Rewrite the outdated README (setup, run, env variables)"],
+        ["todo", "Make all 151 tests pass on the Windows PC"],
+        ["todo", "Record a baseline test report in this tracker"],
+      ],
+      done: "Fresh clone runs with npm install → npm run start; tests green on the PC." },
+
+    { n: 1, name: "Publishing correctness & approval safety", deps: "0", size: "Medium",
+      goal: "Nothing can publish without approval, and approved posts really do publish.",
+      tasks: [
+        ["todo", "Fix: posts created with a schedule skip approval (post.ts)"],
+        ["todo", "Fix: PATCH /api/posts/[id] lets any status be set"],
+        ["todo", "Verify approve → schedule → job created → worker publishes (mock)"],
+        ["todo", "Failure alerts for failed publishing jobs"],
+        ["todo", "Regression tests for every approval path"],
+      ],
+      done: "Automated tests prove the approval gate cannot be bypassed." },
+
+    { n: 2, name: "Live connections: Facebook + Instagram", deps: "1", size: "Medium",
+      goal: "Real posts on the Tazorixx Facebook Page and Instagram account.",
+      tasks: [
+        ["todo", "Create Meta app (Development mode, you as admin; no App Review needed)"],
+        ["todo", "Free public HTTPS tunnel so Instagram can fetch media from the PC"],
+        ["todo", "Connect accounts via OAuth; verify token storage & refresh"],
+        ["todo", "Live test: image post, carousel, Reel to Instagram"],
+        ["todo", "Live test: text, image, video post to Facebook Page"],
+      ],
+      done: "One real post of each type published from the dashboard and confirmed on the platform." },
+
+    { n: 3, name: "Live connections: YouTube + LinkedIn", deps: "1", size: "Medium",
+      goal: "Publish to YouTube and LinkedIn.",
+      tasks: [
+        ["todo", "Register YouTube provider in live mode (currently missing)"],
+        ["todo", "Google Cloud project + OAuth consent; submit free API compliance audit"],
+        ["todo", "Live test YouTube upload (stays Private until audit passes)"],
+        ["todo", "Decide: LinkedIn personal profile vs Company Page"],
+        ["todo", "Build LinkedIn publishing provider (none exists today)"],
+        ["todo", "Live test LinkedIn post"],
+      ],
+      done: "Real upload/post confirmed on both platforms (YouTube visibility per audit status)." },
+
+    { n: 4, name: "Chatbot that can act (dashboard + Telegram)", deps: "1", size: "Large",
+      goal: "Tell Hermes in plain language what to do, from the PC or Telegram, and it does it.",
+      tasks: [
+        ["todo", "Expose app actions as tools Hermes can call (create post, schedule, list calendar, stats…)"],
+        ["todo", "Server-side approval rules enforced on every chatbot action"],
+        ["todo", "Saved conversation history & memory in SQLite"],
+        ["todo", "Tazorixx brand profile (services, tone, audience) given to every chat"],
+        ["todo", "Multi-step instructions (\"make 3 posts and schedule next week\")"],
+        ["todo", "Telegram bot (free Bot API, no public URL needed) restricted to your account"],
+        ["todo", "Add AI Assistant to the dashboard sidebar"],
+      ],
+      done: "From Telegram, you can create, approve and schedule a post end to end." },
+
+    { n: 5, name: "AI content planning via chat", deps: "4", size: "Medium",
+      goal: "Captions, hashtags, ideas and weekly/monthly calendars on request.",
+      tasks: [
+        ["todo", "Captions & hashtags per platform (reuse Create Content studio)"],
+        ["todo", "Weekly / monthly content calendar generation"],
+        ["todo", "Platform-specific adaptation of one idea to IG / FB / YT / LinkedIn"],
+        ["todo", "Connect chat to research agents and Topic Mode"],
+        ["todo", "Decision on browser automation & watermark removal"],
+      ],
+      done: "\"Plan next week\" produces a reviewable calendar of drafts." },
+
+    { n: 6, name: "Real analytics & reports", deps: "2, 3", size: "Medium",
+      goal: "Real numbers from all four platforms, and reports with suggestions.",
+      tasks: [
+        ["todo", "Fetch Instagram & Facebook insights"],
+        ["todo", "Fetch YouTube Analytics"],
+        ["todo", "LinkedIn stats (depends on approval level)"],
+        ["todo", "Scheduled job that stores snapshots (table exists, nothing writes to it)"],
+        ["todo", "Analytics page with real data + weekly report via chat/Telegram"],
+      ],
+      done: "Analytics page shows live platform numbers; weekly report arrives on Telegram." },
+
+    { n: 7, name: "Engagement: comments (DMs if approved)", deps: "2, 3, 4", size: "Medium–Large",
+      goal: "See and answer comments in one place with AI-drafted replies.",
+      tasks: [
+        ["todo", "Unified comments inbox (IG, FB, YouTube)"],
+        ["todo", "AI-drafted replies, sent only after approval"],
+        ["todo", "Telegram alert for important or negative comments"],
+        ["todo", "DMs (pending decision and permissions)"],
+      ],
+      done: "A real comment answered from the dashboard or Telegram." },
+
+    { n: 8, name: "Reliability & daily operations", deps: "all", size: "Small–Medium",
+      goal: "Runs every day on the PC without babysitting.",
+      tasks: [
+        ["todo", "Auto-start app + Hermes on Windows login"],
+        ["todo", "Scheduled database & media backups"],
+        ["todo", "Health alerts on Telegram (worker down, token expiring, failed posts)"],
+        ["todo", "Final documentation & handover"],
+      ],
+      done: "One week of unattended operation with no missed scheduled posts." },
+  ],
+
+  modules: [
+    ["Database, migrations, backups", "done", "27 migrations, tests pass"],
+    ["Publishing queue (retry / cancel / reconcile)", "done", "Only ever run in mock mode"],
+    ["Approval gate", "partial", "Can be bypassed (see Known Issues)"],
+    ["Facebook publishing", "live", "Code + OAuth ready, never run live"],
+    ["Instagram publishing", "live", "Needs public HTTPS media URL"],
+    ["YouTube publishing", "partial", "Provider exists but not switched on"],
+    ["LinkedIn publishing", "todo", "OAuth only, no publisher"],
+    ["AI chatbot (Hermes)", "partial", "Chat only: cannot act, no memory, not in sidebar"],
+    ["Telegram bot", "todo", "Not started"],
+    ["Create Content studio", "live", "Works locally"],
+    ["Image / video generation", "live", "Browser automation of Gemini / Flow / ChatGPT"],
+    ["Research agents (6)", "live", "Works; IG research uses automated browser"],
+    ["Topic Mode / Mission 60", "live", "30s Omni run waiting for Flow credits"],
+    ["Media Library", "done", "Tests pass"],
+    ["Calendar", "live", "UI + rescheduling"],
+    ["Analytics", "ui", "Page exists, no platform data collected"],
+    ["Comments / DMs", "todo", "Not implemented"],
+  ],
+
+  issues: [
+    ["High", "Posts created with a schedule go straight to SCHEDULED, skipping approval", "1"],
+    ["High", "PATCH /api/posts/[id] accepts any status, bypassing approval", "1"],
+    ["High", "Approve → schedule path for AI-generated posts not verified to create jobs", "1"],
+    ["Medium", "YouTube provider not registered in live mode", "3"],
+    ["Medium", "Nothing writes analytics snapshots; Analytics page is empty", "6"],
+    ["Low", "Hardcoded Windows paths; tests create junk folders on other machines", "0"],
+    ["Low", "README out of date", "0"],
+  ],
+
+  deps: [
+    ["Meta app (FB + IG)", "No App Review while only your own accounts use it", "₹0", "todo"],
+    ["Public HTTPS tunnel", "Needed for Instagram media", "₹0", "todo"],
+    ["YouTube Data API", "Free audit needed, otherwise uploads stay Private", "₹0", "todo"],
+    ["LinkedIn Company Page", "Community Management API approval (may be refused)", "₹0", "blocked"],
+    ["Telegram Bot API", "None", "₹0", "todo"],
+    ["Hermes Agent LLM", "Which model & key Hermes uses: to confirm", "Free tier?", "partial"],
+  ],
+
+  decisions: [
+    ["2026-12-05", "App runs on one Windows PC only"],
+    ["2026-12-05", "Work on the main branch (created from stage-4-video-automation)"],
+    ["2026-12-05", "X/Twitter out of scope"],
+    ["2026-12-05", "Chat with the bot from the dashboard AND Telegram"],
+    ["2026-12-05", "Keep Hermes Agent as the chatbot's AI"],
+  ],
+
+  open: [
+    ["Phase 4", "Should the bot wait for your approval, or schedule posts directly when you ask?"],
+    ["Phase 4", "Which model and API key does Hermes use? (free Gemini tier or paid)"],
+    ["Phase 3", "LinkedIn: personal profile or Tazorixx Company Page?"],
+    ["Phase 1", "Should anything ever publish without your click (e.g. recurring posts)?"],
+    ["Phase 5", "Keep browser automation & Gemini watermark removal as is?"],
+    ["Phase 7", "Direct messages in scope, or comments only?"],
+  ],
+
+  log: [
+    ["2026-12-05", "Audit completed: typecheck ✓, build ✓, tests 146/151 (5 failures are Windows-only paths/tools). Tracker created."],
+  ],
+
+  next: "Answer the open questions and approve the roadmap → then start Phase 0.",
+};
+
+/* ===================== Rendering (no need to edit) ===================== */
+const LABEL = { done: "Done", live: "Works, needs live test", partial: "Partial", ui: "UI only", todo: "Not started", blocked: "Needs approval" };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pill = (k) => `<span class="pill s-${k}">${LABEL[k]}</span>`;
+
+function phaseState(p) {
+  const total = p.tasks.length, done = p.tasks.filter((t) => t[0] === "done").length;
+  const doing = p.tasks.some((t) => t[0] === "doing");
+  const state = done === total ? "done" : done > 0 || doing ? "progress" : "todo";
+  return { total, done, pct: Math.round((done / total) * 100), state };
+}
+
+function render() {
+  const P = PROJECT;
+  const allTasks = P.phases.flatMap((p) => p.tasks);
+  const doneTasks = allTasks.filter((t) => t[0] === "done").length;
+  const pct = Math.round((doneTasks / allTasks.length) * 100);
+  const states = P.phases.map(phaseState);
+  const phasesDone = states.filter((s) => s.state === "done").length;
+  const current = P.phases.find((p, i) => states[i].state !== "done");
+
+  const stateText = { done: "Completed", progress: "In progress", todo: "Not started" };
+  const statePill = { done: "done", progress: "live", todo: "todo" };
+
+  document.getElementById("app").innerHTML = `
+  <header>
+    <h1>${esc(P.name)}</h1>
+    <p>Project tracker: what is done and what remains</p>
+    <div class="meta">
+      <span>Updated <b>${esc(P.updated)}</b></span>
+      <span>Branch <b>${esc(P.branch)}</b></span>
+      <span>Audit base <b>${esc(P.baseCommit)}</b></span>
+      <span>Runs on <b>${esc(P.runsOn)}</b></span>
+    </div>
+    ${P.banner ? `<div class="banner"><strong>Status:</strong> ${esc(P.banner)}</div>` : ""}
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="n">${pct}%</div><div class="l">Remaining work done (${doneTasks}/${allTasks.length} tasks)</div>
+      <div class="bar"><span style="width:${pct}%"></span></div></div>
+    <div class="kpi"><div class="n">${phasesDone} / ${P.phases.length}</div><div class="l">Phases completed</div></div>
+    <div class="kpi"><div class="n">${current ? "Phase " + current.n : "—"}</div><div class="l">${current ? esc(current.name) : "All phases complete"}</div></div>
+    <div class="kpi"><div class="n">${P.issues.filter((i) => i[0] === "High").length}</div><div class="l">High-severity known issues</div></div>
+  </div>
+
+  <h2>Order of work</h2>
+  <div class="card flow">
+    <span class="node">0 Baseline</span><span class="arrow">→</span>
+    <span class="node">1 Safety</span><span class="arrow">→</span>
+    <span class="par"><span class="node">2 FB+IG</span><span class="node">3 YT+LinkedIn</span><span class="node">4 Chatbot</span></span><span class="arrow">→</span>
+    <span class="node">5 Content planning</span><span class="arrow">→</span>
+    <span class="node">6 Analytics</span><span class="arrow">→</span>
+    <span class="node">7 Engagement</span><span class="arrow">→</span>
+    <span class="node">8 Operations</span>
+  </div>
+
+  <h2>Phases <span class="psub" style="font-weight:400">(click to expand)</span></h2>
+  <div class="phases">
+    ${P.phases.map((p, i) => { const s = states[i]; return `
+    <details class="phase ${s.state}" ${current && current.n === p.n ? "open" : ""}>
+      <summary>
+        <div class="num">${p.n}</div>
+        <div>
+          <div class="ptitle">${esc(p.name)}</div>
+          <div class="psub">${s.done}/${s.total} tasks · depends on ${esc(p.deps)} · ${esc(p.size)}</div>
+          <div class="pbar"><span style="width:${s.pct}%"></span></div>
+        </div>
+        <span class="pill s-${statePill[s.state]}">${stateText[s.state]}</span>
+      </summary>
+      <div class="pbody">
+        <p class="crit"><b>Goal:</b> ${esc(p.goal)}</p>
+        <h4>Tasks</h4>
+        <ul class="tasks">${p.tasks.map((t) => `<li class="${t[0]}">${esc(t[1])}</li>`).join("")}</ul>
+        <h4>Done when</h4>
+        <p class="crit">${esc(p.done)}</p>
+      </div>
+    </details>`; }).join("")}
+  </div>
+
+  <h2>Current state of each module</h2>
+  <div class="legend">${Object.keys(LABEL).map(pill).join("")}</div>
+  <div class="card scroll"><table>
+    <thead><tr><th>Module</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>${P.modules.map((m) => `<tr><td>${esc(m[0])}</td><td>${pill(m[1])}</td><td class="note">${esc(m[2])}</td></tr>`).join("")}</tbody>
+  </table></div>
+
+  <div class="two" style="margin-top:12px">
+    <div>
+      <h2>Known issues</h2>
+      <div class="card scroll"><table>
+        <thead><tr><th>Severity</th><th>Issue</th><th>Phase</th></tr></thead>
+        <tbody>${P.issues.map((x) => `<tr><td class="sev-${x[0]}">${x[0]}</td><td>${esc(x[1])}</td><td>${x[2]}</td></tr>`).join("")}</tbody>
+      </table></div>
+    </div>
+    <div>
+      <h2>External services &amp; approvals</h2>
+      <div class="card scroll"><table>
+        <thead><tr><th>Service</th><th>Requirement</th><th>Cost</th><th>Status</th></tr></thead>
+        <tbody>${P.deps.map((d) => `<tr><td>${esc(d[0])}</td><td class="note">${esc(d[1])}</td><td>${esc(d[2])}</td><td>${pill(d[3])}</td></tr>`).join("")}</tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="two" style="margin-top:12px">
+    <div>
+      <h2>Questions waiting for you</h2>
+      <div class="card">${P.open.map((q) => `<div class="q"><div class="t">${esc(q[0])}</div>${esc(q[1])}</div>`).join("")}</div>
+    </div>
+    <div>
+      <h2>Decisions made</h2>
+      <div class="card">${P.decisions.map((d) => `<div class="q"><div class="t">${esc(d[0])}</div>${esc(d[1])}</div>`).join("")}</div>
+    </div>
+  </div>
+
+  <h2>Work log</h2>
+  <div class="card">${P.log.map((l) => `<div class="q"><div class="t">${esc(l[0])}</div>${esc(l[1])}</div>`).join("")}</div>
+
+  <h2>Next step</h2>
+  <div class="card"><b>${esc(P.next)}</b></div>
+
+  <footer>File: <code>docs/project-tracker.html</code>. Open it in any browser. Updated by Claude at the end of every phase.</footer>`;
+}
+render();
+</script>
+</body>
+</html>
