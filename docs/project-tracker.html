@@ -167,7 +167,7 @@ const PROJECT = {
         ["todo", "Register YouTube provider in live mode (currently missing)"],
         ["todo", "Google Cloud project + OAuth consent; submit free API compliance audit"],
         ["todo", "Live test YouTube upload (stays Private until audit passes)"],
-        ["todo", "Apply for LinkedIn Community Management API (Company Page posting)"],
+        ["todo", "Apply for LinkedIn Community Management API, Development tier (new app, verified business email, Tazorixx Page admin)"],
         ["todo", "Fallback if LinkedIn refuses: post to personal profile"],
         ["todo", "Build LinkedIn publishing provider (none exists today)"],
         ["todo", "Live test LinkedIn post"],
@@ -266,10 +266,10 @@ const PROJECT = {
   ],
 
   deps: [
-    ["Meta app (FB + IG)", "No App Review while only your own accounts use it", "₹0", "todo"],
+    ["Meta app (FB + IG)", "No App Review while only your own accounts use it. IG is a Business account (confirmed); must be linked to the FB Page", "₹0", "todo"],
     ["Public HTTPS tunnel", "Needed for Instagram media", "₹0", "todo"],
     ["YouTube Data API", "Free audit needed, otherwise uploads stay Private", "₹0", "todo"],
-    ["LinkedIn Company Page", "Community Management API approval (may be refused)", "₹0", "blocked"],
+    ["LinkedIn Company Page", "Community Management API. Development tier (500 calls/day) should be enough for one company; LinkedIn reviews each request", "₹0", "blocked"],
     ["Telegram Bot API", "None", "₹0", "todo"],
     ["Hermes Agent LLM", "Gemini Flash (per old README); key type and free-tier limits to verify on the PC", "Free tier?", "partial"],
   ],
@@ -287,11 +287,12 @@ const PROJECT = {
     ["2026-12-05", "Posts go to all 4 platforms by default (where the format allows)"],
     ["2026-12-05", "LinkedIn target: Tazorixx Company Page (personal profile as fallback)"],
     ["2026-12-05", "Tazorixx YouTube channel already exists"],
+    ["2026-12-05", "Instagram account is a Business account"],
   ],
 
   open: [
     ["Phase 4", "Is Hermes' Gemini key free-tier or paid? (check on the PC)"],
-    ["Phase 2", "Is the Instagram account Business/Creator and linked to the Facebook Page?"],
+    ["Phase 2", "Is the Instagram Business account linked to the Tazorixx Facebook Page?"],
     ["Phase 2–3", "Who is admin on the FB Page, IG, YouTube channel and LinkedIn Page?"],
     ["Phase 5", "Keep browser automation & Gemini watermark removal as is?"],
     ["Phase 7", "Direct messages in scope, or comments only?"],
