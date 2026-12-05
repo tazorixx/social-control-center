@@ -157,6 +157,8 @@ const PROJECT = {
         ["todo", "Free public HTTPS tunnel so Instagram can fetch media from the PC"],
         ["todo", "Connect accounts via OAuth; verify token storage & refresh"],
         ["todo", "Live test: image post, carousel, Reel to Instagram"],
+        ["todo", "Set Instagram AI info label (is_ai_generated) on AI-generated media"],
+        ["todo", "Check whether the Facebook Pages API offers an AI label; if not, add a caption disclosure"],
         ["todo", "Live test: text, image, video post to Facebook Page"],
       ],
       done: "One real post of each type published from the dashboard and confirmed on the platform." },
@@ -167,6 +169,7 @@ const PROJECT = {
         ["todo", "Register YouTube provider in live mode (currently missing)"],
         ["todo", "Google Cloud project + OAuth consent; submit free API compliance audit"],
         ["todo", "Live test YouTube upload (stays Private until audit passes)"],
+        ["todo", "Set YouTube altered/synthetic content flag (containsSyntheticMedia) on AI-generated videos"],
         ["todo", "Apply for LinkedIn Community Management API, Development tier (new app, verified business email, Tazorixx Page admin)"],
         ["todo", "Fallback if LinkedIn refuses: post to personal profile"],
         ["todo", "Build LinkedIn publishing provider (none exists today)"],
@@ -198,7 +201,7 @@ const PROJECT = {
         ["todo", "Weekly / monthly content calendar generation"],
         ["todo", "Platform-specific adaptation of one idea to IG / FB / YT / LinkedIn"],
         ["todo", "Connect chat to research agents and Topic Mode"],
-        ["todo", "Decision on browser automation & watermark removal"],
+        ["todo", "Keep browser automation for images/videos (decision B); record which media is AI-generated"],
       ],
       done: "\"Plan next week\" produces a reviewable calendar of drafts." },
 
@@ -284,6 +287,7 @@ const PROJECT = {
     ["2026-12-05", "Owner is admin on all 4 accounts (FB Page, IG, YouTube, LinkedIn Page)"],
     ["2026-12-05", "Main success metric: enquiries (arrive via Instagram/Facebook DMs and email)"],
     ["2026-12-05", "Owner manages tazorixx.in"],
+    ["2026-12-05", "Keep browser automation + watermark removal, but label AI-generated posts where platforms support it (option B)"],
     ["2026-12-05", "Scope: create and publish content only. No comment or DM management (Engagement phase removed)"],
     ["2026-12-05", "Weekly report on Telegram"],
     ["2026-12-05", "Reports include suggestions, and the bot adjusts its content plan automatically"],
@@ -292,7 +296,7 @@ const PROJECT = {
   open: [
     ["Phase 4", "Is Hermes' Gemini key free-tier or paid? (check on the PC)"],
     ["Phase 2", "Is the Instagram Business account linked to the Tazorixx Facebook Page?"],
-    ["Phase 5", "Keep browser automation & Gemini watermark removal as is?"],
+    ["All", "Approve the final roadmap to start Phase 0"],
   ],
 
   log: [
