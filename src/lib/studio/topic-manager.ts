@@ -1523,7 +1523,7 @@ export class TopicManagerService {
       }
 
       let referenceImagePath: string | undefined;
-      if (i > 0 && sceneClipPaths[i - 1] && fsMod.existsSync(sceneClipPaths[i - 1])) {
+      if (i > 0 && sceneClipPaths[i - 1] && fsMod.existsSync(/*turbopackIgnore: true*/ sceneClipPaths[i - 1])) {
         try {
           const cont = await extractContinuityFrames(sceneClipPaths[i - 1], `${rec.topicId.toLowerCase()}_s${i}`);
           referenceImagePath = cont.exitAsset?.file_path || cont.presenterAsset?.file_path;

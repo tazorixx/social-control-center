@@ -123,7 +123,7 @@ const PROJECT = {
   branch: "main",
   baseCommit: "2dd7de7",
   runsOn: "One Windows PC (local, 127.0.0.1:3000)",
-  banner: "Phase 1 complete. Phase 0 still waits for one test run on the Windows PC. Next: Phase 2 (Facebook + Instagram live).",
+  banner: "Phase 1 complete. Phase 0 waits for a re-run on the PC using the main branch (the first run used the old stage-4 ZIP). Next: Phase 2 (Facebook + Instagram live).",
 
   phases: [
     { n: 0, name: "Baseline, portability & docs cleanup", deps: "—", size: "Small",
@@ -135,7 +135,8 @@ const PROJECT = {
         ["done", "Fix .env.example (Hermes URL had a duplicate /v1; add path settings)"],
         ["done", "Tests no longer depend on PC-only files: sample video generated with FFmpeg, PC-only tests show as skipped"],
         ["done", "Tests pass in a clean Linux container: 150 passed, 4 skipped; typecheck, webpack and Turbopack builds pass"],
-        ["doing", "Owner runs npm test + npm run build on the Windows PC and reports the result"],
+        ["done", "First PC run (old stage-4 ZIP) found: no D:\\Hermes on that PC crashed the build. Fixed: D:\\Hermes used only if it exists, else .\\data\\hermes; folder errors never crash; 0 Turbopack warnings"],
+        ["doing", "Owner re-runs on the PC with the main branch: install FFmpeg + npx playwright install chromium, then npm test + npm run build"],
       ],
       done: "Fresh clone runs with npm install → npm run start; tests green on the PC." },
 
@@ -310,9 +311,10 @@ const PROJECT = {
     ["2026-12-05", "Roadmap approved by owner."],
     ["2026-12-05", "Phase 0 code changes: path config module (+3 tests), README, setup.ps1, .env.example. Container results: npm test 150 passed / 4 skipped (skips need PC-only files or a TTS engine); typecheck ✓; next build (Turbopack and --webpack) ✓; app starts and /api/health OK. Not run here: npm run test:video-render (needs Instagram access and long renders), setup.ps1 (no PowerShell in container)."],
     ["2026-12-05", "Phase 1 complete. New: Publishing Rules setting, daily auto-publisher, alerts, worker safety check. Fixed 4 bugs: pending-approval posts could still publish; PATCH could set any status; approval revived old-slot jobs; reschedule back to same time lost the job. Results: npm test 172 passed / 4 skipped; typecheck ✓; build ✓; end-to-end in the running app ✓ (direct + approval-required posts both published by the mock worker; status change blocked with 409; cross-site policy change blocked with 403)."],
+    ["2026-12-05", "Owner ran tests on a PC (user suraj) but with the old stage-4 ZIP: 6 failed / 132 passed, build failed (mkdir D:\\Hermes\\gemini-downloads). Also missing there: FFmpeg on PATH, Playwright Chromium, edge-tts, yt-dlp. Fix on main: D:\\Hermes only used if it exists, safe folder creation, all dynamic-fs warnings silenced. Container: npm test 174 passed / 4 skipped; typecheck ✓; Turbopack build ✓ with 0 warnings."],
   ],
 
-  next: "Owner: run the Phase 0 test commands on the PC. Claude: start Phase 2 (Meta app setup guide, public media tunnel, live Facebook + Instagram tests).",
+  next: "Owner: clone main, install FFmpeg + Playwright Chromium, run the Phase 0 test commands on the PC. Claude: start Phase 2 (Meta app setup guide, public media tunnel, live Facebook + Instagram tests).",
 };
 
 /* ===================== Rendering (no need to edit) ===================== */

@@ -404,7 +404,7 @@ export class GeminiDownloadWatcher {
         durationSeconds: probe?.durationSeconds || undefined,
       });
 
-      if (tempCleanedPath && fs.existsSync(tempCleanedPath)) {
+      if (tempCleanedPath && fs.existsSync(/*turbopackIgnore: true*/ tempCleanedPath)) {
         fs.rmSync(tempCleanedPath, { force: true });
       }
 

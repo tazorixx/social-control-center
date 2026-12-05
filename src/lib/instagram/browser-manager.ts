@@ -165,12 +165,17 @@ class InstagramBrowserManagerSingleton {
   }
 
   private persistStatus(): void {
-    fs.mkdirSync(this.status.profileDir, { recursive: true });
-    fs.writeFileSync(
-      getStateFilePath(this.status.profileDir),
-      JSON.stringify(sanitizeStateForDisk(this.status), null, 2),
-      "utf-8"
-    );
+    try {
+      fs.mkdirSync(this.status.profileDir, { recursive: true });
+      fs.writeFileSync(
+        getStateFilePath(this.status.profileDir),
+        JSON.stringify(sanitizeStateForDisk(this.status), null, 2),
+        "utf-8"
+      );
+    } catch (err) {
+      // A missing or read-only profile folder must not break the dashboard.
+      console.warn(`[instagram-browser] Could not save browser status: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private updateStatus(patch: Partial<InstagramBrowserStatus>): InstagramBrowserStatus {
@@ -229,7 +234,7 @@ class InstagramBrowserManagerSingleton {
         }
 
         const headless = opts?.headless ?? (process.env.IG_BROWSER_HEADLESS === "1");
-        const executablePath = fs.existsSync(DEFAULT_EXECUTABLE) ? DEFAULT_EXECUTABLE : undefined;
+        const executablePath = fs.existsSync(/*turbopackIgnore: true*/ DEFAULT_EXECUTABLE) ? DEFAULT_EXECUTABLE : undefined;
 
         const silent = isSilentBrowserMode();
         const ctx = await chromium.launchPersistentContext(this.status.profileDir, {
@@ -683,11 +688,11 @@ class InstagramBrowserManagerSingleton {
       }
       await this.context.close().catch(() => {});
       this.context = null;
-    } else if (fs.existsSync(this.status.profileDir)) {
+    } else if (fs.existsSync(/*turbopackIgnore: true*/ this.status.profileDir)) {
       // Clear Chromium Cookies file in isolated profile dir if browser was already closed
       for (const rel of ["Default/Cookies", "Default/Network/Cookies"]) {
-        const cookieFile = path.join(this.status.profileDir, rel);
-        if (fs.existsSync(cookieFile)) {
+        const cookieFile = path.join(/*turbopackIgnore: true*/ this.status.profileDir, rel);
+        if (fs.existsSync(/*turbopackIgnore: true*/ cookieFile)) {
           fs.rmSync(cookieFile, { force: true });
         }
       }

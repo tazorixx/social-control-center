@@ -91,23 +91,28 @@ class ChatGPTBrowserManagerSingleton {
   }
 
   private persistStatus(): void {
-    fs.mkdirSync(this.status.profileDir, { recursive: true });
-    fs.writeFileSync(
-      getStateFilePath(this.status.profileDir),
-      JSON.stringify(
-        {
-          state: this.status.state,
-          profileDir: this.status.profileDir,
-          accountLabel: this.status.accountLabel,
-          lastVerifiedAt: this.status.lastVerifiedAt,
-          lastCheckedAt: this.status.lastCheckedAt,
-          lastError: this.status.lastError,
-        },
-        null,
-        2
-      ),
-      "utf-8"
-    );
+    try {
+      fs.mkdirSync(this.status.profileDir, { recursive: true });
+      fs.writeFileSync(
+        getStateFilePath(this.status.profileDir),
+        JSON.stringify(
+          {
+            state: this.status.state,
+            profileDir: this.status.profileDir,
+            accountLabel: this.status.accountLabel,
+            lastVerifiedAt: this.status.lastVerifiedAt,
+            lastCheckedAt: this.status.lastCheckedAt,
+            lastError: this.status.lastError,
+          },
+          null,
+          2
+        ),
+        "utf-8"
+      );
+    } catch (err) {
+      // A missing or read-only profile folder must not break the dashboard.
+      console.warn(`[chatgpt-browser] Could not save browser status: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private updateStatus(patch: Partial<ChatGPTBrowserStatus>): ChatGPTBrowserStatus {
@@ -170,7 +175,7 @@ class ChatGPTBrowserManagerSingleton {
     this.launchPromise = (async () => {
       fs.mkdirSync(this.status.profileDir, { recursive: true });
       const { chromium } = await import("playwright");
-      const executablePath = fs.existsSync(DEFAULT_EXECUTABLE) ? DEFAULT_EXECUTABLE : undefined;
+      const executablePath = fs.existsSync(/*turbopackIgnore: true*/ DEFAULT_EXECUTABLE) ? DEFAULT_EXECUTABLE : undefined;
       const silent = isSilentBrowserMode();
       const ctx = await chromium.launchPersistentContext(this.status.profileDir, {
         headless,

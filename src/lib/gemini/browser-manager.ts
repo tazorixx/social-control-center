@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "playwright";
 import { getDb } from "@/lib/db";
 import { isSilentBrowserMode, setChromiumWindowState } from "@/lib/browser/silent-mode";
-import { chromiumExecutable, geminiDownloadDir, geminiProfileDir, geminiProfilesRoot } from "@/lib/config/paths";
+import { chromiumExecutable, ensureDir, geminiDownloadDir, geminiProfileDir, geminiProfilesRoot } from "@/lib/config/paths";
 
 export interface GeminiAccountRecord {
   id: string;
@@ -98,7 +98,7 @@ class GeminiBrowserManagerSingleton {
   private loadInitialStatus(): GeminiBrowserStatus {
     const profileDir = DEFAULT_GEMINI_PROFILE_DIR;
     const downloadDir = DEFAULT_GEMINI_DOWNLOAD_DIR;
-    fs.mkdirSync(downloadDir, { recursive: true });
+    ensureDir(downloadDir);
     const stateFile = getStateFilePath(profileDir);
     let saved: Partial<GeminiBrowserStatus> = {};
     if (fs.existsSync(stateFile)) {
@@ -134,24 +134,29 @@ class GeminiBrowserManagerSingleton {
   }
 
   private persistStatus(): void {
-    fs.mkdirSync(this.status.profileDir, { recursive: true });
-    fs.writeFileSync(
-      getStateFilePath(this.status.profileDir),
-      JSON.stringify(
-        {
-          state: this.status.state,
-          profileDir: this.status.profileDir,
-          downloadDir: this.status.downloadDir,
-          accountLabel: this.status.accountLabel,
-          lastCheckedAt: this.status.lastCheckedAt,
-          lastError: this.status.lastError,
-          quotaNote: this.status.quotaNote,
-        },
-        null,
-        2
-      ),
-      "utf-8"
-    );
+    try {
+      fs.mkdirSync(this.status.profileDir, { recursive: true });
+      fs.writeFileSync(
+        getStateFilePath(this.status.profileDir),
+        JSON.stringify(
+          {
+            state: this.status.state,
+            profileDir: this.status.profileDir,
+            downloadDir: this.status.downloadDir,
+            accountLabel: this.status.accountLabel,
+            lastCheckedAt: this.status.lastCheckedAt,
+            lastError: this.status.lastError,
+            quotaNote: this.status.quotaNote,
+          },
+          null,
+          2
+        ),
+        "utf-8"
+      );
+    } catch (err) {
+      // A missing or read-only profile folder must not break the dashboard.
+      console.warn(`[gemini-browser] Could not save browser status: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private updateStatus(patch: Partial<GeminiBrowserStatus>): GeminiBrowserStatus {
@@ -377,7 +382,7 @@ class GeminiBrowserManagerSingleton {
         fs.mkdirSync(this.status.profileDir, { recursive: true });
         fs.mkdirSync(this.status.downloadDir, { recursive: true });
         const { chromium } = await import("playwright");
-        const executablePath = fs.existsSync(DEFAULT_EXECUTABLE) ? DEFAULT_EXECUTABLE : undefined;
+        const executablePath = fs.existsSync(/*turbopackIgnore: true*/ DEFAULT_EXECUTABLE) ? DEFAULT_EXECUTABLE : undefined;
 
         const silent = isSilentBrowserMode();
         const ctx = await chromium.launchPersistentContext(this.status.profileDir, {

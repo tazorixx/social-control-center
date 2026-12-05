@@ -12,7 +12,8 @@ A local-first dashboard and chatbot for creating, scheduling and publishing Tazo
 |---|---|
 | OS | Windows 10/11 (also runs on Linux/macOS for development) |
 | Node.js | **22.5 or newer** (the app uses Node's built-in SQLite) |
-| FFmpeg | On `PATH`, for video rendering and checks |
+| FFmpeg | On `PATH`, for video rendering and checks (`winget install Gyan.FFmpeg`, then open a new terminal) |
+| Chromium for Playwright | `npx playwright install chromium` once after `npm install`. Graphic rendering and browser automation need it. |
 | Hermes Agent | The Hermes Gateway running at `http://127.0.0.1:8642`, for the AI chatbot |
 | Optional | Python research lab (`yt-dlp`, video analysis), `edge-tts` for voice-overs, Tesseract OCR |
 
@@ -66,9 +67,9 @@ All settings are listed in [`.env.example`](.env.example). The most important on
 
 Browser profiles, Gemini downloads and the research lab live outside the project folder. All their paths are set in [`src/lib/config/paths.ts`](src/lib/config/paths.ts):
 
-- On **Windows** with nothing configured, the original layout under `D:\Hermes\...` is used, e.g. `D:\Hermes\gemini-creative-profile` and `D:\Hermes\gemini-downloads`.
+- If the folder `D:\Hermes` exists on Windows, the original layout there is used, e.g. `D:\Hermes\gemini-creative-profile` and `D:\Hermes\gemini-downloads`.
+- Otherwise (a PC without `D:\Hermes`, Linux, macOS) everything goes to `.\data\hermes\...` inside the project folder.
 - Set `HERMES_ROOT` to move everything at once, or override single folders (`GEMINI_DOWNLOAD_DIR`, `CHROMIUM_EXECUTABLE`, …). See `.env.example`.
-- On other operating systems the default is `./data/hermes/...`.
 
 ## Publishing rules
 

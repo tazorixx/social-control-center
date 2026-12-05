@@ -5,9 +5,9 @@ import path from "node:path";
  * Central place for every machine-specific filesystem path.
  *
  * Each value can be overridden in `.env.local`. When a variable is not set:
- *  - on Windows the historical defaults under `HERMES_ROOT` (default `D:\Hermes`) are used,
- *    so the existing Tazorixx PC keeps working with no configuration change;
- *  - on any other OS everything lives under `<project>/data/hermes`.
+ *  - if `D:\Hermes` exists on Windows, the original layout there is used, so the existing
+ *    Tazorixx PC keeps working with no configuration change;
+ *  - otherwise everything lives under `<project>/data/hermes`.
  *
  * Values are read on every call (not cached) so tests and long-running
  * processes pick up environment changes.
@@ -23,9 +23,16 @@ function env(name: string): string | undefined {
 // Use the platform's own path rules so Windows defaults stay backslash paths.
 const p = isWindows ? path.win32 : path;
 
+const LEGACY_WINDOWS_ROOT = "D:\\Hermes";
+
 /** Root folder for browser profiles, downloads and the research lab. */
 export function hermesRoot(): string {
-  return env("HERMES_ROOT") ?? (isWindows ? "D:\\Hermes" : path.resolve(process.cwd(), "data", "hermes"));
+  const configured = env("HERMES_ROOT");
+  if (configured) return configured;
+  // The original Tazorixx PC keeps everything in D:\Hermes. Use it only when it exists,
+  // so a PC without a D: drive falls back to the project's own data folder.
+  if (isWindows && fs.existsSync(/*turbopackIgnore: true*/ LEGACY_WINDOWS_ROOT)) return LEGACY_WINDOWS_ROOT;
+  return p.resolve(process.cwd(), "data", "hermes");
 }
 
 export function geminiProfileDir(): string {
@@ -91,4 +98,18 @@ export function tesseractCandidates(): string[] {
   const configured = env("TESSERACT_PATH");
   if (configured) return [configured];
   return isWindows ? ["C:\\Program Files\\Tesseract-OCR\\tesseract.exe", "tesseract"] : ["tesseract"];
+}
+
+/**
+ * Creates a folder if possible. Returns false instead of throwing (e.g. the drive does not
+ * exist), so code that runs when a module loads can never crash the app or the build.
+ */
+export function ensureDir(dir: string): boolean {
+  try {
+    fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
+    return true;
+  } catch (err) {
+    console.warn(`[paths] Could not create folder ${dir}: ${err instanceof Error ? err.message : String(err)}`);
+    return false;
+  }
 }

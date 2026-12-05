@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import path from "node:path";
+import fs from "node:fs";
+import os from "node:os";
 
 const realPlatform = process.platform;
 const VARS = [
@@ -16,13 +18,21 @@ async function loadPaths(platform: NodeJS.Platform, env: Record<string, string> 
   return import("@/lib/config/paths");
 }
 
+/** Pretend D:\\Hermes exists (or not) without touching the real disk. */
+function fakeLegacyRoot(exists: boolean) {
+  const real = fs.existsSync;
+  vi.spyOn(fs, "existsSync").mockImplementation((p) => (String(p) === "D:\\Hermes" ? exists : real(p)));
+}
+
 afterEach(() => {
+  vi.restoreAllMocks();
   Object.defineProperty(process, "platform", { value: realPlatform });
   vi.unstubAllEnvs();
 });
 
 describe("machine path configuration", () => {
-  it("keeps the historical D:\\Hermes defaults on Windows when nothing is configured", async () => {
+  it("keeps the historical D:\\Hermes defaults on Windows when that folder exists", async () => {
+    fakeLegacyRoot(true);
     const p = await loadPaths("win32");
     expect(p.hermesRoot()).toBe("D:\\Hermes");
     expect(p.geminiProfileDir()).toBe("D:\\Hermes\\gemini-creative-profile");
@@ -33,6 +43,25 @@ describe("machine path configuration", () => {
     expect(p.researchLabPython()).toBe("D:\\Hermes\\social-research-lab\\.venv\\Scripts\\python.exe");
     expect(p.ytDlpExecutable()).toBe("D:\\Hermes\\social-research-lab\\.venv\\Scripts\\yt-dlp.exe");
     expect(p.chromiumExecutable()).toBeUndefined();
+  });
+
+  it("falls back to the project's data folder on a Windows PC without D:\\Hermes", async () => {
+    fakeLegacyRoot(false);
+    const p = await loadPaths("win32");
+    expect(p.hermesRoot()).toBe(path.win32.resolve(process.cwd(), "data", "hermes"));
+    expect(p.hermesRoot().endsWith("data\\hermes")).toBe(true);
+    expect(p.geminiDownloadDir().endsWith("data\\hermes\\gemini-downloads")).toBe(true);
+  });
+
+  it("ensureDir never throws when a folder cannot be created", async () => {
+    const p = await loadPaths("linux");
+    const blocker = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "paths-")), "file");
+    fs.writeFileSync(blocker, "x");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(p.ensureDir(path.join(blocker, "child"))).toBe(false);
+    const ok = path.join(path.dirname(blocker), "made");
+    expect(p.ensureDir(ok)).toBe(true);
+    expect(fs.existsSync(ok)).toBe(true);
   });
 
   it("uses project-local folders on other operating systems", async () => {
