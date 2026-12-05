@@ -4,14 +4,12 @@ import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
 import { getDb } from "@/lib/db";
+import { tesseractCandidates } from "@/lib/config/paths";
 
 const execFileAsync = promisify(execFile);
 
 const TESSERACT_PATH =
-  process.env.TESSERACT_PATH?.trim() ||
-  (fs.existsSync("C:\\Program Files\\Tesseract-OCR\\tesseract.exe")
-    ? "C:\\Program Files\\Tesseract-OCR\\tesseract.exe"
-    : "tesseract");
+  tesseractCandidates().find((candidate) => candidate === "tesseract" || fs.existsSync(candidate)) ?? "tesseract";
 
 export interface OcrExtractionResult {
   ocrAvailable: boolean;

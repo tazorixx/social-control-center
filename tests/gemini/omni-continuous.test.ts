@@ -4,6 +4,7 @@ import { BrandProfileService } from "@/lib/video/brand-profile";
 import { buildOmniContinuationPlan, validateContinuousVideoQa } from "@/lib/gemini/omni-continuous";
 import { TopicManagerService } from "@/lib/studio/topic-manager";
 import fs from "node:fs";
+import path from "node:path";
 
 describe("Gemini Omni Continuous Video Workflow (No Credit Spend)", () => {
   beforeEach(() => {
@@ -95,10 +96,13 @@ describe("Gemini Omni Continuous Video Workflow (No Credit Spend)", () => {
     expect(selected).toBeNull();
   });
 
-  it("validates 9:16 continuous video QA metrics via FFmpeg without modifying files", async () => {
-    const samplePath =
-      "D:\\Hermes\\social-control-center\\data\\uploads\\474cdefc-a58d-4428-8703-1ed77c298a50_taz-m60-d001---your-digital-address.mp4";
-    if (!fs.existsSync(samplePath)) return;
+  // A real 1080x1920 Omni render from the production PC; skipped when absent.
+  const OMNI_SAMPLE =
+    process.env.TEST_OMNI_VIDEO?.trim() ||
+    path.resolve(process.cwd(), "data", "uploads", "474cdefc-a58d-4428-8703-1ed77c298a50_taz-m60-d001---your-digital-address.mp4");
+
+  it.skipIf(!fs.existsSync(OMNI_SAMPLE))("validates 9:16 continuous video QA metrics via FFmpeg without modifying files", async () => {
+    const samplePath = OMNI_SAMPLE;
 
     const qa = await validateContinuousVideoQa(samplePath);
     expect(qa.isVertical916).toBe(true);

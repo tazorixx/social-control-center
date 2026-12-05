@@ -60,7 +60,7 @@ test.describe("Video Studio Dashboard E2E Flows", () => {
 
     if (!isMobile) {
       await page.screenshot({
-        path: "C:/Users/ASUS/.gemini/antigravity/brain/b523f0bc-208e-4906-9b8e-da340f7d4e6e/auto_video_creator.png",
+        path: "test-results/screenshots/auto_video_creator.png",
         fullPage: true,
       });
     }

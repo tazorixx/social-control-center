@@ -1,7 +1,6 @@
 import { test, expect, Page } from "@playwright/test";
 
-const ARTIFACT_DIR =
-  "C:/Users/ASUS/.gemini/antigravity/brain/b523f0bc-208e-4906-9b8e-da340f7d4e6e";
+const ARTIFACT_DIR = "test-results/screenshots";
 
 async function navigateTo(page: Page, sectionName: string, isMobile: boolean) {
   if (isMobile) {

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "playwright";
 import { getDb } from "@/lib/db";
 import { isSilentBrowserMode, setChromiumWindowState } from "@/lib/browser/silent-mode";
+import { chromiumExecutable, geminiDownloadDir, geminiProfileDir, geminiProfilesRoot } from "@/lib/config/paths";
 
 export interface GeminiAccountRecord {
   id: string;
@@ -59,13 +60,9 @@ export interface GeminiBrowserStatus {
   plusCapabilities?: GoogleAiPlusCapabilities;
 }
 
-const DEFAULT_GEMINI_PROFILE_DIR =
-  process.env.GEMINI_BROWSER_PROFILE_DIR?.trim() || "D:\\Hermes\\gemini-creative-profile";
-const DEFAULT_GEMINI_DOWNLOAD_DIR =
-  process.env.GEMINI_DOWNLOAD_DIR?.trim() || "D:\\Hermes\\gemini-downloads";
-const DEFAULT_EXECUTABLE =
-  process.env.IG_CHROMIUM_EXECUTABLE?.trim() ||
-  "C:\\Users\\ASUS\\AppData\\Local\\ms-playwright\\chromium-1255\\chrome-win64\\chrome.exe";
+const DEFAULT_GEMINI_PROFILE_DIR = geminiProfileDir();
+const DEFAULT_GEMINI_DOWNLOAD_DIR = geminiDownloadDir();
+const DEFAULT_EXECUTABLE = chromiumExecutable() ?? "";
 const GEMINI_CDP_PORT = 9230;
 
 function getStateFilePath(profileDir: string): string {
@@ -217,7 +214,7 @@ class GeminiBrowserManagerSingleton {
       .replace(/[^a-z0-9]/g, "-")
       .replace(/-+/g, "-")
       .slice(0, 24);
-    const profileDir = path.join("D:\\Hermes\\gemini-profiles", `${slug}-${id.slice(0, 6)}`);
+    const profileDir = path.join(geminiProfilesRoot(), `${slug}-${id.slice(0, 6)}`);
     fs.mkdirSync(profileDir, { recursive: true });
     const now = new Date().toISOString();
 

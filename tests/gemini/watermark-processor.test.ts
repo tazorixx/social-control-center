@@ -8,6 +8,13 @@ import { NextRequest } from "next/server";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { geminiDownloadDir } from "@/lib/config/paths";
+
+// Real Gemini/Flow outputs only exist on the production PC. Override with env vars; skipped when absent.
+const REAL_GEMINI_IMAGE =
+  process.env.TEST_GEMINI_IMAGE?.trim() || path.join(geminiDownloadDir(), "taz_m60_d001_digital_address.png");
+const REAL_FLOW_VIDEO =
+  process.env.TEST_FLOW_VIDEO?.trim() || path.join(geminiDownloadDir(), "flow_scene2_720p.mp4");
 
 describe("Automatic Gemini Watermark Processor & Pipeline Integration", () => {
   let tempUploadsDir: string;
@@ -84,9 +91,8 @@ describe("Automatic Gemini Watermark Processor & Pipeline Integration", () => {
     expect(mediaCount).toBe(0);
   });
 
-  it("removes watermark from a real Gemini-generated image when present on disk", async () => {
-    const realImg = "D:\\Hermes\\gemini-downloads\\taz_m60_d001_digital_address.png";
-    if (!fs.existsSync(realImg)) return;
+  it.skipIf(!fs.existsSync(REAL_GEMINI_IMAGE))("removes watermark from a real Gemini-generated image when present on disk", async () => {
+    const realImg = REAL_GEMINI_IMAGE;
 
     const beforeBytes = fs.statSync(realImg).size;
     const res = await GeminiWatermarkProcessor.processImage({
@@ -109,9 +115,8 @@ describe("Automatic Gemini Watermark Processor & Pipeline Integration", () => {
     }
   }, 30_000);
 
-  it("removes watermark from a real Flow-generated video and preserves video/audio streams", async () => {
-    const realVid = "D:\\Hermes\\gemini-downloads\\flow_scene2_720p.mp4";
-    if (!fs.existsSync(realVid)) return;
+  it.skipIf(!fs.existsSync(REAL_FLOW_VIDEO))("removes watermark from a real Flow-generated video and preserves video/audio streams", async () => {
+    const realVid = REAL_FLOW_VIDEO;
 
     const origProbe = await probeVideoMedia(realVid);
     const res = await GeminiWatermarkProcessor.processVideo({

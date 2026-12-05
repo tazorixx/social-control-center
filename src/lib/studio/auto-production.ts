@@ -9,6 +9,7 @@ import {
 import { GeminiDownloadWatcher, probeImageMedia, probeVideoMedia, isValidEightSecondSceneDuration } from "@/lib/gemini/download-watcher";
 import { GeminiVideoAssembler } from "@/lib/gemini/video-assembler";
 import { hermesConfig } from "@/lib/hermes";
+import { geminiDownloadDir } from "@/lib/config/paths";
 
 export type ProductionRunState =
   | "RESEARCHING"
@@ -344,7 +345,7 @@ export class AutomaticProductionService {
         state: "WAITING_FOR_DOWNLOAD",
         creditsReserved: neededCredits,
         actionRequiredReason:
-          "Prompts validated & credits reserved. Submit prompts in Gemini/Flow; downloads in D:\\Hermes\\gemini-downloads will auto-import.",
+          `Prompts validated & credits reserved. Submit prompts in Gemini/Flow; downloads in ${geminiDownloadDir()} will auto-import.`,
       });
     }
 

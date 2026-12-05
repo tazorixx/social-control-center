@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BrowserContext, Page } from "playwright";
 import { isSilentBrowserMode, setChromiumWindowState } from "@/lib/browser/silent-mode";
+import { chromiumExecutable, instagramProfileDir } from "@/lib/config/paths";
 
 export type InstagramConnectionState =
   | "NOT_CONNECTED"
@@ -46,10 +47,8 @@ export interface InstagramBrowserStatus {
   };
 }
 
-const DEFAULT_PROFILE_DIR = process.env.IG_RESEARCH_PROFILE_DIR?.trim() || "D:\\Hermes\\instagram-research-profile";
-const DEFAULT_EXECUTABLE =
-  process.env.IG_CHROMIUM_EXECUTABLE?.trim() ||
-  "C:\\Users\\ASUS\\AppData\\Local\\ms-playwright\\chromium-1255\\chrome-win64\\chrome.exe";
+const DEFAULT_PROFILE_DIR = instagramProfileDir();
+const DEFAULT_EXECUTABLE = chromiumExecutable() ?? "";
 const CDP_PORT = 9229;
 
 function getStateFilePath(profileDir: string): string {

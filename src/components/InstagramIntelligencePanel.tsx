@@ -118,9 +118,7 @@ export function InstagramIntelligencePanel({
   const [commentSummary, setCommentSummary] = useState<any>(null);
 
   // Local Video Analysis & Bang Motion generation state
-  const [localVideoPath, setLocalVideoPath] = useState(
-    "D:\\Hermes\\social-research-lab\\video_bench\\test_15s.mp4"
-  );
+  const [localVideoPath, setLocalVideoPath] = useState("");
   const [videoAnalysisResult, setVideoAnalysisResult] = useState<any>(null);
   const [generatedReelResult, setGeneratedReelResult] = useState<any>(null);
 

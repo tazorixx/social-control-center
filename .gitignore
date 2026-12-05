@@ -2,7 +2,7 @@ node_modules/
 .next/
 out/
 .env*
-!.env.local.example
+!.env.example
 .DS_Store
 *.log
 __pycache__/
@@ -24,3 +24,4 @@ data/browser_settings.json
 !data/.gitkeep
 test-results/
 playwright-report/
+data/hermes/

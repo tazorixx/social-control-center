@@ -123,16 +123,19 @@ const PROJECT = {
   branch: "main",
   baseCommit: "2dd7de7",
   runsOn: "One Windows PC (local, 127.0.0.1:3000)",
-  banner: "Roadmap is a DRAFT awaiting your approval. No phase work has started yet.",
+  banner: "Roadmap approved. Phase 0 is in progress: code changes are done, and the last step is a test run on the Windows PC.",
 
   phases: [
     { n: 0, name: "Baseline, portability & docs cleanup", deps: "—", size: "Small",
       goal: "A clean, reproducible starting point on the Windows PC.",
       tasks: [
-        ["todo", "Move hardcoded D:\\Hermes\\… and C:\\Users\\ASUS\\… paths into .env.local settings"],
-        ["todo", "Rewrite the outdated README (setup, run, env variables)"],
-        ["todo", "Make all 151 tests pass on the Windows PC"],
-        ["todo", "Record a baseline test report in this tracker"],
+        ["done", "Move hardcoded D:\\Hermes\\… and C:\\Users\\ASUS\\… paths into one config (src/lib/config/paths.ts); Windows defaults unchanged"],
+        ["done", "Rewrite the outdated README (setup, run, env variables, paths)"],
+        ["done", "Fix setup.ps1: it overwrote .env.local; now it only updates Hermes lines. Node check raised to 22.5"],
+        ["done", "Fix .env.example (Hermes URL had a duplicate /v1; add path settings)"],
+        ["done", "Tests no longer depend on PC-only files: sample video generated with FFmpeg, PC-only tests show as skipped"],
+        ["done", "Tests pass in a clean Linux container: 150 passed, 4 skipped; typecheck, webpack and Turbopack builds pass"],
+        ["doing", "Owner runs npm test + npm run build on the Windows PC and reports the result"],
       ],
       done: "Fresh clone runs with npm install → npm run start; tests green on the PC." },
 
@@ -257,8 +260,6 @@ const PROJECT = {
     ["High", "Approve → schedule path for AI-generated posts not verified to create jobs", "1"],
     ["Medium", "YouTube provider not registered in live mode", "3"],
     ["Medium", "Nothing writes analytics snapshots; Analytics page is empty", "6"],
-    ["Low", "Hardcoded Windows paths; tests create junk folders on other machines", "0"],
-    ["Low", "README out of date", "0"],
   ],
 
   deps: [
@@ -284,6 +285,7 @@ const PROJECT = {
     ["2026-12-05", "LinkedIn target: Tazorixx Company Page (personal profile as fallback)"],
     ["2026-12-05", "Tazorixx YouTube channel already exists"],
     ["2026-12-05", "Instagram account is a Business account"],
+    ["2026-12-05", "Final 8-phase roadmap approved"],
     ["2026-12-05", "Owner is admin on all 4 accounts (FB Page, IG, YouTube, LinkedIn Page)"],
     ["2026-12-05", "Main success metric: enquiries (arrive via Instagram/Facebook DMs and email)"],
     ["2026-12-05", "Owner manages tazorixx.in"],
@@ -296,14 +298,15 @@ const PROJECT = {
   open: [
     ["Phase 4", "Is Hermes' Gemini key free-tier or paid? (check on the PC)"],
     ["Phase 2", "Is the Instagram Business account linked to the Tazorixx Facebook Page?"],
-    ["All", "Approve the final roadmap to start Phase 0"],
   ],
 
   log: [
     ["2026-12-05", "Audit completed: typecheck ✓, build ✓, tests 146/151 (5 failures are Windows-only paths/tools). Tracker created."],
+    ["2026-12-05", "Roadmap approved by owner."],
+    ["2026-12-05", "Phase 0 code changes: path config module (+3 tests), README, setup.ps1, .env.example. Container results: npm test 150 passed / 4 skipped (skips need PC-only files or a TTS engine); typecheck ✓; next build (Turbopack and --webpack) ✓; app starts and /api/health OK. Not run here: npm run test:video-render (needs Instagram access and long renders), setup.ps1 (no PowerShell in container)."],
   ],
 
-  next: "Answer the open questions and approve the roadmap → then start Phase 0.",
+  next: "Owner: pull main on the PC, run setup.ps1, npm test and npm run build, and send the results. Then Phase 0 closes and Phase 1 (publishing rules & safety) starts.",
 };
 
 /* ===================== Rendering (no need to edit) ===================== */

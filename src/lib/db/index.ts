@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "node:fs";
+import { geminiProfileDir } from "@/lib/config/paths";
 
 let dbInstance: DatabaseSync | null = null;
 
@@ -1395,7 +1396,7 @@ function applyMigrations(db: DatabaseSync) {
       INSERT OR IGNORE INTO gemini_accounts (
         id, label, email_or_handle, profile_dir, subscription_tier, state, is_active, created_at, updated_at
       ) VALUES (
-        'default-gemini', 'Primary Google AI Plus', NULL, 'D:\\Hermes\\gemini-creative-profile', 'UNKNOWN', 'NOT_CONNECTED', 1, datetime('now'), datetime('now')
+        'default-gemini', 'Primary Google AI Plus', NULL, '${geminiProfileDir().replace(/'/g, "''")}', 'UNKNOWN', 'NOT_CONNECTED', 1, datetime('now'), datetime('now')
       );
     `);
     recordMigration(19, "multi_account_gemini_v19");

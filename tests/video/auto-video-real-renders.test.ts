@@ -2,11 +2,12 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { getSampleVideo, hasTtsEngine, missingMediaPath } from "../helpers/sample-media";
 import { initDatabase, closeDatabase } from "@/lib/db";
 import { AutoVideoGenerationManager } from "@/lib/video/auto-engine";
 
 const execFileAsync = promisify(execFile);
-const AUTHORIZED_SAMPLE_MP4 = "D:\\Hermes\\social-research-lab\\video_bench\\test_15s.mp4";
+const AUTHORIZED_SAMPLE_MP4 = getSampleVideo();
 
 async function probeMp4WithFfmpeg(mp4Path: string) {
   let stderr = "";
@@ -82,11 +83,11 @@ describe("Automatic Video Engine — Sequential Real MP4 Renders (CDP Pipe Rende
       mode: "HYBRID_REEL",
       durationSeconds: 30,
       language: "en",
-      authorizedVideoPaths: [AUTHORIZED_SAMPLE_MP4, "D:\\nonexistent_missing_asset.mp4"],
+      authorizedVideoPaths: [AUTHORIZED_SAMPLE_MP4, missingMediaPath()],
       skipRenderForTest: true,
     });
     await AutoVideoGenerationManager.executeJob(job30!.id, {
-      authorizedVideoPaths: [AUTHORIZED_SAMPLE_MP4, "D:\\nonexistent_missing_asset.mp4"],
+      authorizedVideoPaths: [AUTHORIZED_SAMPLE_MP4, missingMediaPath()],
     });
     const done30 = AutoVideoGenerationManager.getJob(job30!.id)!;
     expect(done30.errorMessage).toBeNull();

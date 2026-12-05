@@ -4,9 +4,10 @@ import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
 import { getDb } from "@/lib/db";
+import { researchLabPython } from "@/lib/config/paths";
 
 const execFileAsync = promisify(execFile);
-const LAB_PYTHON = "D:\\Hermes\\social-research-lab\\.venv\\Scripts\\python.exe";
+const LAB_PYTHON = researchLabPython();
 const ALLOWED_VIDEO_EXTS = new Set([".mp4", ".mov", ".webm", ".mkv"]);
 
 export interface AnalyzedVideoScene {

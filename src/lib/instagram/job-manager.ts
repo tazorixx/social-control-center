@@ -10,6 +10,7 @@ import { HackerNewsPublicSource, GoogleTrendsRssSource } from "@/lib/growth/rese
 import { synthesizeWithZeroCostAI } from "@/lib/growth/ai-synthesizer";
 import { instagramBrowserManager } from "@/lib/instagram/browser-manager";
 import { InstagramResearchProvider } from "@/lib/instagram/research-provider";
+import { ytDlpExecutable } from "@/lib/config/paths";
 
 const execFileAsync = promisify(execFile);
 
@@ -248,7 +249,7 @@ export class InstagramResearchJobManager {
               throw new Error(`Hermes CLI unavailable or failed: ${hErr?.message || "timeout"}`);
             }
           } else if (task.source_name === "youtube_ytdlp") {
-            const ytdlpExe = "D:\\Hermes\\social-research-lab\\.venv\\Scripts\\yt-dlp.exe";
+            const ytdlpExe = ytDlpExecutable();
             if (fs.existsSync(/*turbopackIgnore: true*/ ytdlpExe)) {
               const { stdout } = await execFileAsync(
                 ytdlpExe,

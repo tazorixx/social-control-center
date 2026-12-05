@@ -8,6 +8,7 @@ import { getDb } from "@/lib/db";
 import { assertLocalBrowserRequest } from "@/lib/instagram/request-guard";
 import { SocialVideoProducer } from "@/lib/video/producer";
 import { BrandProfileService } from "@/lib/video/brand-profile";
+import { researchLabDir, researchLabPython } from "@/lib/config/paths";
 
 const execFileAsync = promisify(execFile);
 export const runtime = "nodejs";
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
-      const pyExe = "D:\\Hermes\\social-research-lab\\.venv\\Scripts\\python.exe";
+      const pyExe = researchLabPython();
       if (!fs.existsSync(/*turbopackIgnore: true*/ pyExe)) {
         return NextResponse.json(
           { ok: false, error: "Lab Python video analyzer venv not available." },
@@ -40,12 +41,12 @@ export async function POST(req: NextRequest) {
       fs.mkdirSync(outDir, { recursive: true });
       const script = `
 import json, sys
-sys.path.insert(0, r"D:\\Hermes\\social-research-lab")
+sys.path.insert(0, sys.argv[3])
 from hybrid_engine.reel_analyzer import analyze_local_reel
 res = analyze_local_reel(sys.argv[1], sys.argv[2], whisper_size="base")
 print(json.dumps(res))
 `;
-      const { stdout } = await execFileAsync(pyExe, ["-c", script, videoPath, outDir], { timeout: 90_000 });
+      const { stdout } = await execFileAsync(pyExe, ["-c", script, videoPath, outDir, researchLabDir()], { timeout: 90_000 });
       const parsed = JSON.parse(stdout);
       const db = getDb();
       const now = new Date().toISOString();

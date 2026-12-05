@@ -72,7 +72,7 @@ export function ChatGPTBrowserCard() {
           <div className="eyebrow">NO API KEY · PERSISTENT CHROMIUM CREATIVE PLANNER</div>
           <h3 style={{ margin: "2px 0" }}>ChatGPT Account ({status?.accountLabel || "Manual Login"})</h3>
           <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>
-            Profile: <code>{status?.profileDir || "D:\\Hermes\\chatgpt-creative-profile"}</code> · CDP:{" "}
+            Profile: <code>{status?.profileDir || "(default profile folder)"}</code> · CDP:{" "}
             <code>{status?.cdpEndpoint || "http://127.0.0.1:9231"}</code>
           </p>
         </div>

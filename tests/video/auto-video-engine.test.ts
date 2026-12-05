@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { getSampleVideo, hasTtsEngine, missingMediaPath } from "../helpers/sample-media";
 import { initDatabase, closeDatabase, getDb } from "@/lib/db";
 import {
   analyzeAuthorizedVideoCached,
@@ -14,7 +15,7 @@ import { generateSrtSubtitles, synthesizeLocalVoiceover } from "@/lib/video/audi
 import { AutoVideoGenerationManager } from "@/lib/video/auto-engine";
 
 const execFileAsync = promisify(execFile);
-const AUTHORIZED_SAMPLE_MP4 = "D:\\Hermes\\social-research-lab\\video_bench\\test_15s.mp4";
+const AUTHORIZED_SAMPLE_MP4 = getSampleVideo();
 
 describe("Automatic Video Engine — Fast Diagnostics, Unit & FFmpeg Tests", () => {
   beforeEach(() => {
@@ -75,7 +76,7 @@ describe("Automatic Video Engine — Fast Diagnostics, Unit & FFmpeg Tests", () 
     expect(fs.statSync(diagMp4).size).toBeGreaterThan(1024);
   }, 30_000);
 
-  it("3. Step E & G: Synthesizes Hindi, Marathi, and English speech via edge-tts/SAPI5, and falls back honestly on failure", async () => {
+  it.skipIf(!hasTtsEngine())("3. Step E & G: Synthesizes Hindi, Marathi, and English speech via edge-tts/SAPI5, and falls back honestly on failure", async () => {
     const tmpDir = path.resolve(process.cwd(), "data", "tmp_tts_test");
     fs.mkdirSync(tmpDir, { recursive: true });
 

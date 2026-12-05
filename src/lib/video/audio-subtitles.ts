@@ -3,15 +3,12 @@ import { promisify } from "node:util";
 import fs from "node:fs";
 import path from "node:path";
 import { StoryboardScene, VideoLanguage } from "@/lib/video/types";
+import { edgeTtsExecutable } from "@/lib/config/paths";
 
 const execFileAsync = promisify(execFile);
 
 function resolveEdgeTtsBinary(): string {
-  const configured = process.env.EDGE_TTS_BIN?.trim();
-  if (configured && fs.existsSync(/*turbopackIgnore: true*/ configured)) return configured;
-  const localLabBin = path.resolve(process.cwd(), "..", "social-research-lab", ".venv", "Scripts", "edge-tts.exe");
-  if (fs.existsSync(/*turbopackIgnore: true*/ localLabBin)) return localLabBin;
-  return "edge-tts";
+  return edgeTtsExecutable();
 }
 
 const VOICE_BY_LANGUAGE: Record<VideoLanguage, string> = {

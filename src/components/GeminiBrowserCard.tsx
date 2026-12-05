@@ -119,8 +119,8 @@ export function GeminiBrowserCard() {
           <div className="eyebrow">NO API KEY · MULTI-ACCOUNT PERSISTENT CHROMIUM</div>
           <h3 style={{ margin: "2px 0" }}>Google Gemini Accounts ({accounts.length || 1})</h3>
           <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>
-            Active Profile: <code>{st?.profileDir || "D:\\Hermes\\gemini-creative-profile"}</code> · Downloads:{" "}
-            <code>{st?.downloadDir || "D:\\Hermes\\gemini-downloads"}</code>
+            Active Profile: <code>{st?.profileDir || "(default profile folder)"}</code> · Downloads:{" "}
+            <code>{st?.downloadDir || "(default downloads folder)"}</code>
           </p>
         </div>
         <span

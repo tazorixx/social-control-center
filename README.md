@@ -1,83 +1,105 @@
-# Hermes Social Control Center — local MVP
+# Tazorixx Social Media Control Center
 
-A local-first Next.js dashboard that connects to your **existing Hermes Agent API**. This first milestone includes:
+A local-first dashboard and chatbot for creating, scheduling and publishing Tazorixx content to **Instagram, Facebook, YouTube and LinkedIn**. It runs on one Windows PC.
 
-- Hermes health, capabilities, models, skills and toolsets overview
-- A chat panel backed by `POST /v1/chat/completions`
-- A server-side API proxy so the Hermes API key is never sent to the browser
-- Placeholder modules for Content Studio, Publishing Calendar, Social Accounts and Media Library
+**Project status and roadmap:** open [`docs/project-tracker.html`](docs/project-tracker.html) in a browser.
 
-Social publishing is deliberately not enabled yet. First verify that the newly selected Gemini model returns a successful response through Hermes. Then connect Postiz and platform OAuth credentials.
+---
 
 ## Requirements
 
-- Windows 10/11
-- Node.js **20.9 or later** (`node -v`)
-- npm
-- Your existing Hermes Gateway running at `http://127.0.0.1:8642`
-- Hermes `API_SERVER_KEY`
+| | |
+|---|---|
+| OS | Windows 10/11 (also runs on Linux/macOS for development) |
+| Node.js | **22.5 or newer** (the app uses Node's built-in SQLite) |
+| FFmpeg | On `PATH`, for video rendering and checks |
+| Hermes Agent | The Hermes Gateway running at `http://127.0.0.1:8642`, for the AI chatbot |
+| Optional | Python research lab (`yt-dlp`, video analysis), `edge-tts` for voice-overs, Tesseract OCR |
 
-## 1. Configure the environment
-
-Copy `.env.local.example` to `.env.local`, then set `HERMES_API_KEY` to the existing `API_SERVER_KEY` stored in:
-
-`%LOCALAPPDATA%\hermes\.env`
-
-Example `.env.local`:
-
-```env
-HERMES_API_BASE_URL=http://127.0.0.1:8642
-HERMES_API_KEY=your-existing-hermes-api-server-key
-HERMES_DEFAULT_MODEL=gemini-3.7-flash
-```
-
-Do not commit `.env.local` or share it. The file is gitignored.
-
-### PowerShell: create `.env.local` without printing the key
-
-From the extracted project folder, run the included setup script. It reads the existing API server key directly from your Hermes `.env`, writes it to the ignored `.env.local` file, and does not print the secret:
+## First-time setup (Windows)
 
 ```powershell
+git clone https://github.com/tazorixx/social-control-center.git
+cd social-control-center
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
 
-## 2. Install and run
+`setup.ps1` checks Node.js and creates `.env.local` from `.env.example` the first time it runs. It then copies the Hermes API key from `%LOCALAPPDATA%\hermes\.env` without printing it. Running it again only updates the `HERMES_*` lines and keeps everything else in `.env.local`.
 
-Keep the Hermes Gateway running in its own terminal. In a second PowerShell window, from this project folder:
+**Never commit `.env.local`.** It is gitignored.
+
+## Run
 
 ```powershell
-npm install
-powershell -ExecutionPolicy Bypass -File .\start.ps1
+powershell -ExecutionPolicy Bypass -File .\start.ps1     # installs dependencies if needed, then npm run dev
 ```
 
-The dashboard binds to `127.0.0.1` and opens at `http://127.0.0.1:3000`.
+Or run it yourself:
 
-Node.js 20.9 or later is required by current Next.js documentation.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server at http://127.0.0.1:3000 |
+| `npm run build` then `npm run start` | Production build and server. If `npm run build` crashes on Windows, use `npx next build --webpack`. |
+| `npm run worker` | Optional separate publishing worker. Without it, the app runs its own worker. |
+| `npm test` | Unit and integration tests |
+| `npm run test:video-render` | Slow real video render tests. Needs FFmpeg, Chromium and internet. |
+| `npm run test:e2e` | Playwright browser tests |
+| `npm run typecheck` | TypeScript check |
+| `npm run db:backup` / `npm run db:restore` | Back up or restore the SQLite database |
 
-## 3. Verify
+When the app starts, `src/instrumentation.ts` sets up the database (`data/social_control.db`, migrations run automatically). It also starts the daily content scheduler and the publishing worker.
 
-- Overview should show Hermes connected, installed skills, enabled toolsets and the configured default model.
-- Open **AI Assistant** and send: `Reply exactly: HERMES DASHBOARD TEST SUCCESS. Do not use tools.`
-- If the configured Gemini model is overloaded or unavailable, the dashboard will display the upstream error. Check `%LOCALAPPDATA%\hermes\logs\errors.log`.
+## Configuration (`.env.local`)
 
-## Security model
+All settings are listed in [`.env.example`](.env.example). The most important ones:
 
-- The browser only calls this Next.js app's `/api/hermes/*` routes.
-- The Hermes bearer key is read by server-side route handlers from `.env.local`.
-- The Hermes API should remain bound to `127.0.0.1`; do not expose port 8642 to the public internet.
-- No social accounts or third-party OAuth tokens are stored in this MVP.
+| Variable | Purpose |
+|---|---|
+| `PUBLISHING_MODE` | `mock` (default, never posts) or `live` |
+| `APP_ENCRYPTION_KEY` | 64 hex characters, used to encrypt OAuth tokens |
+| `MEDIA_SIGNING_SECRET` | Signs temporary media URLs |
+| `PUBLIC_BASE_URL` | Public HTTPS address of this PC, which Instagram needs to fetch media |
+| `INSTAGRAM_*`, `FACEBOOK_*`, `YOUTUBE_*`, `LINKEDIN_*` | OAuth app credentials for each platform |
+| `HERMES_API_BASE_URL`, `HERMES_API_KEY` | Hermes Gateway (filled in by `setup.ps1`) |
 
-## Known scope limits in this milestone
+### Machine paths
 
-- Chat uses the non-streaming Chat Completions route. The UI shows a working indicator while the request runs.
-- Model/provider changes are made using the Hermes CLI, not from this dashboard.
-- Content Studio, Calendar, Social Accounts and Media Library are UI placeholders only.
-- No post is scheduled or published by this MVP.
+Browser profiles, Gemini downloads and the research lab live outside the project folder. All their paths are set in [`src/lib/config/paths.ts`](src/lib/config/paths.ts):
 
-## Roadmap
+- On **Windows** with nothing configured, the original layout under `D:\Hermes\...` is used, e.g. `D:\Hermes\gemini-creative-profile` and `D:\Hermes\gemini-downloads`.
+- Set `HERMES_ROOT` to move everything at once, or override single folders (`GEMINI_DOWNLOAD_DIR`, `CHROMIUM_EXECUTABLE`, …). See `.env.example`.
+- On other operating systems the default is `./data/hermes/...`.
 
-1. Confirm Gemini 3.7 Flash works through Hermes.
-2. Verify a harmless Hermes agent run and approval lifecycle.
-3. Install/connect Postiz locally and authenticate one test social account.
-4. Integrate Postiz API/agent skill for draft, schedule and publish flows.
-5. Add content/video workflows, approval queue, analytics and recurring campaigns.
+## Project layout
+
+```
+src/app/            Next.js App Router pages and API routes (src/app/api/**)
+src/components/     Dashboard views (Create Content, Media Library, Video Studio, …)
+src/lib/db/         SQLite schema and migrations
+src/lib/services/   Posts, approval, jobs, media, accounts
+src/lib/publishing/ Publishing providers (Facebook, Instagram, YouTube, mock)
+src/lib/oauth/      OAuth flows for the four platforms
+src/lib/gemini/     Gemini / Google Flow browser automation and watermark processing
+src/lib/studio/     Content studio, Topic Mode, brand assets
+src/lib/video/      Local video rendering (FFmpeg) and QA
+src/lib/growth/     Research agents
+src/lib/config/     Machine-specific path settings
+src/worker/         Publishing worker (lease, retry, heartbeat)
+tests/              Vitest tests (tests/e2e = Playwright)
+docs/               Design notes and the project tracker
+```
+
+## Tests that need the production PC
+
+Some tests use real Gemini or Flow output files that only exist on the Tazorixx PC. **They show as skipped when the file is missing.** Point them at files with:
+
+- `TEST_GEMINI_IMAGE`, `TEST_FLOW_VIDEO`, `TEST_OMNI_VIDEO`: real Gemini, Flow and Omni outputs
+- `TEST_SAMPLE_MP4`: a sample clip for the video tests (otherwise one is generated with FFmpeg)
+
+The voice-over test runs on Windows (SAPI5) or wherever `edge-tts` is installed.
+
+## Security
+
+- The dashboard binds to `127.0.0.1` only. Don't expose port 3000 or the Hermes port 8642 to the internet. Only media files are shared publicly, through `PUBLIC_BASE_URL`. Set `MEDIA_REQUIRE_SIGNED_EXTERNAL=true` to require signed links.
+- OAuth tokens are stored encrypted (AES-256-GCM) in SQLite.
+- `PUBLISHING_MODE=mock` is the default. Live publishing has to be switched on explicitly, and **Settings → Emergency Stop** halts it.

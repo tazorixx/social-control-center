@@ -123,7 +123,7 @@ export function InstagramBrowserCard({
             </div>
             <div className="account-meta-item">
               <span>Isolated Profile</span>
-              <strong style={{ fontSize: "10px" }}>{status?.profileDir || "D:\\Hermes\\instagram-research-profile"}</strong>
+              <strong style={{ fontSize: "10px" }}>{status?.profileDir || "(default profile folder)"}</strong>
             </div>
             <div className="account-meta-item">
               <span>Hermes Integration</span>
