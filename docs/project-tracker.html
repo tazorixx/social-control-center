@@ -139,13 +139,14 @@ const PROJECT = {
     { n: 1, name: "Publishing correctness & approval safety", deps: "0", size: "Medium",
       goal: "Nothing can publish without approval, and approved posts really do publish.",
       tasks: [
-        ["todo", "Fix: posts created with a schedule skip approval (post.ts)"],
+        ["todo", "Fix: posts created with a schedule skip approval (post.ts); make it an explicit, logged choice"],
+        ["todo", "Add \"Direct scheduling\" setting: chatbot requests schedule without approval (owner decision B)"],
         ["todo", "Fix: PATCH /api/posts/[id] lets any status be set"],
         ["todo", "Verify approve → schedule → job created → worker publishes (mock)"],
         ["todo", "Failure alerts for failed publishing jobs"],
         ["todo", "Regression tests for every approval path"],
       ],
-      done: "Automated tests prove the approval gate cannot be bypassed." },
+      done: "Only the owner's direct-scheduling setting can skip approval; every skip is audit-logged and covered by tests." },
 
     { n: 2, name: "Live connections: Facebook + Instagram", deps: "1", size: "Medium",
       goal: "Real posts on the Tazorixx Facebook Page and Instagram account.",
@@ -177,11 +178,13 @@ const PROJECT = {
         ["todo", "Server-side approval rules enforced on every chatbot action"],
         ["todo", "Saved conversation history & memory in SQLite"],
         ["todo", "Tazorixx brand profile (services, tone, audience) given to every chat"],
-        ["todo", "Multi-step instructions (\"make 3 posts and schedule next week\")"],
+        ["todo", "Multi-step instructions (\"make 3 posts and schedule next week\") scheduled directly, no approval"],
+        ["todo", "Telegram confirmation of what was scheduled, with a Cancel button before publish time"],
+        ["todo", "Confirm which Gemini model/key Hermes uses and its free-tier limits"],
         ["todo", "Telegram bot (free Bot API, no public URL needed) restricted to your account"],
         ["todo", "Add AI Assistant to the dashboard sidebar"],
       ],
-      done: "From Telegram, you can create, approve and schedule a post end to end." },
+      done: "From Telegram, one instruction creates and schedules posts; you can cancel any of them before they go live." },
 
     { n: 5, name: "AI content planning via chat", deps: "4", size: "Medium",
       goal: "Captions, hashtags, ideas and weekly/monthly calendars on request.",
@@ -247,7 +250,7 @@ const PROJECT = {
   ],
 
   issues: [
-    ["High", "Posts created with a schedule go straight to SCHEDULED, skipping approval", "1"],
+    ["High", "Posts created with a schedule go straight to SCHEDULED, skipping approval without any log or setting", "1"],
     ["High", "PATCH /api/posts/[id] accepts any status, bypassing approval", "1"],
     ["High", "Approve → schedule path for AI-generated posts not verified to create jobs", "1"],
     ["Medium", "YouTube provider not registered in live mode", "3"],
@@ -262,7 +265,7 @@ const PROJECT = {
     ["YouTube Data API", "Free audit needed, otherwise uploads stay Private", "₹0", "todo"],
     ["LinkedIn Company Page", "Community Management API approval (may be refused)", "₹0", "blocked"],
     ["Telegram Bot API", "None", "₹0", "todo"],
-    ["Hermes Agent LLM", "Which model & key Hermes uses: to confirm", "Free tier?", "partial"],
+    ["Hermes Agent LLM", "Gemini Flash (per old README); key type and free-tier limits to verify on the PC", "Free tier?", "partial"],
   ],
 
   decisions: [
@@ -270,14 +273,14 @@ const PROJECT = {
     ["2026-12-05", "Work on the main branch (created from stage-4-video-automation)"],
     ["2026-12-05", "X/Twitter out of scope"],
     ["2026-12-05", "Chat with the bot from the dashboard AND Telegram"],
-    ["2026-12-05", "Keep Hermes Agent as the chatbot's AI"],
+    ["2026-12-05", "Keep Hermes Agent as the chatbot's AI (Gemini Flash)"],
+    ["2026-12-05", "Chat instructions schedule posts directly, with no approval step (option B)"],
   ],
 
   open: [
-    ["Phase 4", "Should the bot wait for your approval, or schedule posts directly when you ask?"],
-    ["Phase 4", "Which model and API key does Hermes use? (free Gemini tier or paid)"],
+    ["Phase 4", "Is Hermes' Gemini key free-tier or paid? (check on the PC)"],
+    ["Phase 1", "Do automatic daily posts (Topic Mode, 2/day) also skip approval, or only your chat instructions?"],
     ["Phase 3", "LinkedIn: personal profile or Tazorixx Company Page?"],
-    ["Phase 1", "Should anything ever publish without your click (e.g. recurring posts)?"],
     ["Phase 5", "Keep browser automation & Gemini watermark removal as is?"],
     ["Phase 7", "Direct messages in scope, or comments only?"],
   ],
