@@ -136,7 +136,8 @@ const PROJECT = {
         ["done", "Tests no longer depend on PC-only files: sample video generated with FFmpeg, PC-only tests show as skipped"],
         ["done", "Tests pass in a clean Linux container: 150 passed, 4 skipped; typecheck, webpack and Turbopack builds pass"],
         ["done", "First PC run (old stage-4 ZIP) found: no D:\\Hermes on that PC crashed the build. Fixed: D:\\Hermes used only if it exists, else .\\data\\hermes; folder errors never crash; 0 Turbopack warnings"],
-        ["doing", "Owner re-runs on the PC with the main branch: install FFmpeg + npx playwright install chromium, then npm test + npm run build"],
+        ["done", "npm test on the Windows PC (main): 174 passed, 1 failed (Hindi/Marathi voice test needs edge-tts, not installed). Test split: English (SAPI5) runs; Hindi/Marathi skip without edge-tts"],
+        ["doing", "Owner runs npm run build on the Windows PC and reports the result"],
       ],
       done: "Fresh clone runs with npm install → npm run start; tests green on the PC." },
 
@@ -235,6 +236,7 @@ const PROJECT = {
     { n: 7, name: "Reliability & daily operations", deps: "all", size: "Small–Medium",
       goal: "Runs every day on the PC without babysitting.",
       tasks: [
+        ["todo", "Install edge-tts on the PC (needed for Hindi / Marathi voice-overs), plus yt-dlp and Hermes if this PC runs the bot"],
         ["todo", "Auto-start app + Hermes on Windows login"],
         ["todo", "Scheduled database & media backups"],
         ["todo", "Health alerts on Telegram (worker down, token expiring, failed posts)"],
@@ -313,6 +315,7 @@ const PROJECT = {
     ["2026-12-05", "Phase 1 complete. New: Publishing Rules setting, daily auto-publisher, alerts, worker safety check. Fixed 4 bugs: pending-approval posts could still publish; PATCH could set any status; approval revived old-slot jobs; reschedule back to same time lost the job. Results: npm test 172 passed / 4 skipped; typecheck ✓; build ✓; end-to-end in the running app ✓ (direct + approval-required posts both published by the mock worker; status change blocked with 409; cross-site policy change blocked with 403)."],
     ["2026-12-05", "Owner ran tests on a PC (user suraj) but with the old stage-4 ZIP: 6 failed / 132 passed, build failed (mkdir D:\\Hermes\\gemini-downloads). Also missing there: FFmpeg on PATH, Playwright Chromium, edge-tts, yt-dlp. Fix on main: D:\\Hermes only used if it exists, safe folder creation, all dynamic-fs warnings silenced. Container: npm test 174 passed / 4 skipped; typecheck ✓; Turbopack build ✓ with 0 warnings."],
     ["2026-12-06", "Owner's PC: plain git clone gave the old stage-4 branch (GitHub default); its setup.ps1 has ✓ characters that Windows PowerShell 5.1 cannot parse. Docs now say git clone -b main. On main, setup.ps1 stopped because Hermes is not installed on this PC; fixed: Hermes is now optional (warning, setup continues, AI chat off until Hermes is set up). Not yet run on Windows."],
+    ["2026-12-06", "First npm test on the Windows PC with main: 174 passed / 1 failed / 3 skipped. The failure: Hindi + Marathi voice-overs need edge-tts, which is not installed on this PC (English works via Windows SAPI5). Test split so the Hindi/Marathi part skips without edge-tts. Real gap: Hindi/Marathi voice-overs will fall back to text-only until edge-tts is installed. setup.ps1 ran on Windows (Hermes missing → warning)."],
   ],
 
   next: "Owner: clone main, install FFmpeg + Playwright Chromium, run the Phase 0 test commands on the PC. Claude: start Phase 2 (Meta app setup guide, public media tunnel, live Facebook + Instagram tests).",

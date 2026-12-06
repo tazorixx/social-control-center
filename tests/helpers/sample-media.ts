@@ -40,8 +40,13 @@ export function missingMediaPath(): string {
 }
 
 /** True when a voice engine is available: Windows SAPI5, or the edge-tts CLI. */
+/** Any voice engine: Windows SAPI5 (English only) or edge-tts. */
 export function hasTtsEngine(): boolean {
-  if (process.platform === "win32") return true;
+  return process.platform === "win32" || hasEdgeTts();
+}
+
+/** edge-tts specifically: needed for Hindi and Marathi voices (SAPI5 has none). */
+export function hasEdgeTts(): boolean {
   const bin = edgeTtsExecutable();
   try {
     execFileSync(bin, ["--version"], { stdio: "ignore", timeout: 10_000 });

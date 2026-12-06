@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { getSampleVideo, hasTtsEngine, missingMediaPath } from "../helpers/sample-media";
+import { getSampleVideo, hasEdgeTts, hasTtsEngine, missingMediaPath } from "../helpers/sample-media";
 import { initDatabase, closeDatabase, getDb } from "@/lib/db";
 import {
   analyzeAuthorizedVideoCached,
@@ -76,7 +76,7 @@ describe("Automatic Video Engine — Fast Diagnostics, Unit & FFmpeg Tests", () 
     expect(fs.statSync(diagMp4).size).toBeGreaterThan(1024);
   }, 30_000);
 
-  it.skipIf(!hasTtsEngine())("3. Step E & G: Synthesizes Hindi, Marathi, and English speech via edge-tts/SAPI5, and falls back honestly on failure", async () => {
+  it.skipIf(!hasTtsEngine())("3. Step E & G: Synthesizes English speech via edge-tts/SAPI5, and falls back honestly on failure", async () => {
     const tmpDir = path.resolve(process.cwd(), "data", "tmp_tts_test");
     fs.mkdirSync(tmpDir, { recursive: true });
 
@@ -88,25 +88,6 @@ describe("Automatic Video Engine — Fast Diagnostics, Unit & FFmpeg Tests", () 
     });
     expect(enRes.voiceSupported).toBe(true);
     expect(["edge-tts", "windows-sapi5"]).toContain(enRes.method);
-
-    const hiRes = await synthesizeLocalVoiceover({
-      text: "भारतीय व्यवसायों के लिए वेबसाइट मार्केटिंग के तीन आसान तरीके।",
-      language: "hi",
-      outputAudioPath: path.join(tmpDir, "hi_test.m4a"),
-      durationSeconds: 5,
-    });
-    expect(hiRes.voiceSupported).toBe(true);
-    expect(hiRes.method).toBe("edge-tts");
-    expect(hiRes.providerType).toBe("network-neural-tts");
-
-    const mrRes = await synthesizeLocalVoiceover({
-      text: "तुमच्या व्यवसायासाठी प्रभावी रील कशी बनवायची ते पहा.",
-      language: "mr",
-      outputAudioPath: path.join(tmpDir, "mr_test.m4a"),
-      durationSeconds: 5,
-    });
-    expect(mrRes.voiceSupported).toBe(true);
-    expect(mrRes.method).toBe("edge-tts");
 
     const failRes = await synthesizeLocalVoiceover({
       text: "Fallback test",
@@ -133,6 +114,31 @@ describe("Automatic Video Engine — Fast Diagnostics, Unit & FFmpeg Tests", () 
       },
     ]);
     expect(srt).toContain("00:00:00,000 --> 00:00:03,000");
+  }, 30_000);
+
+  it.skipIf(!hasEdgeTts())("3b. Step E: Synthesizes Hindi and Marathi speech via edge-tts (needs edge-tts installed)", async () => {
+    const tmpDir = path.resolve(process.cwd(), "data", "tmp_tts_test");
+    fs.mkdirSync(tmpDir, { recursive: true });
+
+    const hiRes = await synthesizeLocalVoiceover({
+      text: "भारतीय व्यवसायों के लिए वेबसाइट मार्केटिंग के तीन आसान तरीके।",
+      language: "hi",
+      outputAudioPath: path.join(tmpDir, "hi_test.m4a"),
+      durationSeconds: 5,
+    });
+    expect(hiRes.voiceSupported).toBe(true);
+    expect(hiRes.method).toBe("edge-tts");
+    expect(hiRes.providerType).toBe("network-neural-tts");
+
+    const mrRes = await synthesizeLocalVoiceover({
+      text: "तुमच्या व्यवसायासाठी प्रभावी रील कशी बनवायची ते पहा.",
+      language: "mr",
+      outputAudioPath: path.join(tmpDir, "mr_test.m4a"),
+      durationSeconds: 5,
+    });
+    expect(mrRes.voiceSupported).toBe(true);
+    expect(mrRes.method).toBe("edge-tts");
+
   }, 30_000);
 
   it("4. Step F: Analyzes authorized MP4 with SHA-256 cache hit and trims 2-second 9:16 clip via FFmpeg", async () => {
