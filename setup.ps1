@@ -41,35 +41,40 @@ function Set-EnvLine([string]$Path, [string]$Name, [string]$Value) {
 }
 
 # --- Hermes API key: copied from Hermes' own .env, never printed -------------
+# Hermes is optional for setup: without it the dashboard works, only the AI chat is unavailable.
 $hermesEnv = Join-Path $env:LOCALAPPDATA 'hermes\.env'
-if (-not (Test-Path $hermesEnv)) {
-    throw "Hermes environment file not found: $hermesEnv"
+$key = $null
+if (Test-Path $hermesEnv) {
+    $keyLine = Get-Content $hermesEnv | Where-Object { $_ -match '^API_SERVER_KEY=' } | Select-Object -Last 1
+    if ($keyLine) { $key = $keyLine.Substring('API_SERVER_KEY='.Length).Trim().Trim('"') }
 }
-$keyLine = Get-Content $hermesEnv | Where-Object { $_ -match '^API_SERVER_KEY=' } | Select-Object -Last 1
-if (-not $keyLine) {
-    throw "API_SERVER_KEY was not found in $hermesEnv. Do not paste the key into chat."
-}
-$key = $keyLine.Substring('API_SERVER_KEY='.Length).Trim().Trim('"')
-if ([string]::IsNullOrWhiteSpace($key)) { throw 'API_SERVER_KEY is empty.' }
 
-$model = (hermes config get model.default | Out-String).Trim()
-if ([string]::IsNullOrWhiteSpace($model)) { $model = 'Hermes default (not reported)' }
-
-Set-EnvLine $envFile 'HERMES_API_BASE_URL' 'http://127.0.0.1:8642'
-Set-EnvLine $envFile 'HERMES_API_KEY' $key
-Set-EnvLine $envFile 'HERMES_DEFAULT_MODEL' $model
-Write-Host "Hermes settings written to $envFile. API key was not displayed. OK" -ForegroundColor Green
-Write-Host "Configured Hermes model: $model"
-
-try {
-    $health = Invoke-RestMethod 'http://127.0.0.1:8642/health' -TimeoutSec 5
-    if ($health.status -eq 'ok') {
-        Write-Host 'Hermes health endpoint: online OK' -ForegroundColor Green
-    } else {
-        Write-Warning 'Hermes health endpoint responded, but status was not ok.'
+if ([string]::IsNullOrWhiteSpace($key)) {
+    Write-Warning "Hermes is not set up on this PC (no API_SERVER_KEY in $hermesEnv)."
+    Write-Warning 'Setup continues. The dashboard works; the AI chat stays off until Hermes is installed and setup.ps1 is run again.'
+} else {
+    $model = $null
+    if (Get-Command hermes -ErrorAction SilentlyContinue) {
+        try { $model = (hermes config get model.default | Out-String).Trim() } catch { $model = $null }
     }
-} catch {
-    Write-Warning 'Hermes Gateway is not reachable at 127.0.0.1:8642. Start it with: hermes gateway ensure'
+    if ([string]::IsNullOrWhiteSpace($model)) { $model = 'Hermes default (not reported)' }
+
+    Set-EnvLine $envFile 'HERMES_API_BASE_URL' 'http://127.0.0.1:8642'
+    Set-EnvLine $envFile 'HERMES_API_KEY' $key
+    Set-EnvLine $envFile 'HERMES_DEFAULT_MODEL' $model
+    Write-Host "Hermes settings written to $envFile. API key was not displayed. OK" -ForegroundColor Green
+    Write-Host "Configured Hermes model: $model"
+
+    try {
+        $health = Invoke-RestMethod 'http://127.0.0.1:8642/health' -TimeoutSec 5
+        if ($health.status -eq 'ok') {
+            Write-Host 'Hermes health endpoint: online OK' -ForegroundColor Green
+        } else {
+            Write-Warning 'Hermes health endpoint responded, but status was not ok.'
+        }
+    } catch {
+        Write-Warning 'Hermes Gateway is not reachable at 127.0.0.1:8642. Start it with: hermes gateway ensure'
+    }
 }
 
 Write-Host "`nSetup complete. Next run: powershell -ExecutionPolicy Bypass -File .\start.ps1" -ForegroundColor Cyan
