@@ -20,7 +20,7 @@ A local-first dashboard and chatbot for creating, scheduling and publishing Tazo
 ## First-time setup (Windows)
 
 ```powershell
-git clone https://github.com/tazorixx/social-control-center.git
+git clone -b main https://github.com/tazorixx/social-control-center.git
 cd social-control-center
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```

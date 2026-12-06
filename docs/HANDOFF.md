@@ -107,7 +107,7 @@ docs/               design notes, project-tracker.html, this file
 
 **Remaining Phase 0 task:** the owner runs on the Windows PC, inside the cloned `main`:
 ```
-git clone https://github.com/tazorixx/social-control-center.git
+git clone -b main https://github.com/tazorixx/social-control-center.git
 cd social-control-center
 ffmpeg -version            (if missing: winget install Gyan.FFmpeg, reopen terminal)
 npm install
